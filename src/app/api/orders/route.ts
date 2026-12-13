@@ -6,6 +6,7 @@ import { verifyTableToken, billSig } from '@/lib/security';
 import { depleteStockForOrderItems, mutateInventory } from '@/lib/inventoryStore';
 import { broadcastPing } from '@/lib/live';
 import { mergeMenu } from '@/lib/menuSource';
+import { isValidMenuNameChoice } from '@/lib/menuNameChoices';
 import { withTimeout } from '@/lib/supabaseBreaker';
 import { getSupabaseAdmin } from '@/lib/serverSupabase';
 import { getClientIp } from '@/lib/env';
@@ -120,9 +121,13 @@ export async function POST(req: Request) {
       }
       if (menuDbItem) {
         totalAmount += Number(menuDbItem.price) * qty;
+        const requestedName = sanitizeText(item.name);
+        const orderName = requestedName && isValidMenuNameChoice(menuDbItem.name, requestedName)
+          ? requestedName
+          : menuDbItem.name;
         validatedItems.push({
           id: String(item.id),
-          name: menuDbItem.name,
+          name: orderName,
           qty,
           image: menuDbItem.image_url,
           price: Number(menuDbItem.price),

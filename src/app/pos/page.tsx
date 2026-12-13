@@ -34,6 +34,7 @@ import {
   shouldRetryKotPrint,
 } from "@/lib/printerService";
 import { generateShortCode } from "@/lib/menuSource";
+import { getMenuNameChoices } from "@/lib/menuNameChoices";
 
 const DEFAULT_CAPTAINS = [
   "Cashier Counter",
@@ -143,6 +144,7 @@ export default function PetpoojaPOSPage() {
 
   // Punching Cart: { [itemId]: { item, qty, note } }
   const [cart, setCart] = useState<{ [id: string]: { item: any; qty: number; note?: string } }>({});
+  const [menuNameSelections, setMenuNameSelections] = useState<Record<string, string>>({});
   const [cookingNotes, setCookingNotes] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("ALL");
@@ -552,27 +554,46 @@ export default function PetpoojaPOSPage() {
 
   // Cart operations
   const addToCart = (item: any) => {
+    const sourceName = item.menuBaseName || item.name;
+    const choices = getMenuNameChoices(sourceName);
+    const selectedName = choices.length ? (item.name !== sourceName ? item.name : menuNameSelections[item.id]) : item.name;
+    if (choices.length && !selectedName) {
+      toast.error("Choose the dish option before adding it");
+      return;
+    }
+    const cartKey = choices.length ? `${item.id}::${selectedName}` : String(item.id);
+    const selectedItem = { ...item, name: selectedName, menuBaseName: sourceName, _cartKey: cartKey };
     setCart(prev => ({
       ...prev,
-      [item.id]: {
-        item,
-        qty: (prev[item.id]?.qty || 0) + 1
+      [cartKey]: {
+        item: selectedItem,
+        qty: (prev[cartKey]?.qty || 0) + 1
       }
     }));
   };
 
-  const removeFromCart = (itemId: string) => {
+  const removeFromCart = (itemId: string, preferredName?: string) => {
     setCart(prev => {
-      const existing = prev[itemId];
+      const preferredKey = preferredName
+        ? Object.keys(prev).find(key => (key === itemId || key.startsWith(`${itemId}::`)) && prev[key]?.item?.name === preferredName)
+        : undefined;
+      const matchedKey = preferredKey || (prev[`${itemId}::${menuNameSelections[itemId]}`]
+        ? `${itemId}::${menuNameSelections[itemId]}`
+        : (() => {
+            const keys = Object.keys(prev).filter(key => key === itemId || key.startsWith(`${itemId}::`));
+            return keys[keys.length - 1];
+          })());
+      if (!matchedKey) return prev;
+      const existing = prev[matchedKey];
       if (!existing) return prev;
       if (existing.qty <= 1) {
         const copy = { ...prev };
-        delete copy[itemId];
+        delete copy[matchedKey];
         return copy;
       }
       return {
         ...prev,
-        [itemId]: {
+        [matchedKey]: {
           ...existing,
           qty: existing.qty - 1
         }
@@ -1858,7 +1879,8 @@ export default function PetpoojaPOSPage() {
                 <div className="flex-1 p-2.5 sm:p-3.5 pb-24 lg:pb-3.5 overflow-y-auto">
                   <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-2.5">
                     {filteredMenuItems.map(item => {
-                      const inCartQty = cart[item.id]?.qty || 0;
+                      const inCartQty = Object.values(cart).filter(entry => String(entry.item.id) === String(item.id)).reduce((sum, entry) => sum + entry.qty, 0);
+                      const nameChoices = getMenuNameChoices(item.name);
 
                       return (
                         <div
@@ -1886,6 +1908,17 @@ export default function PetpoojaPOSPage() {
                             <div className="font-extrabold text-xs sm:text-sm text-gray-900 leading-tight">
                               {item.name}
                             </div>
+                            {nameChoices.length > 0 && (
+                              <select
+                                value={menuNameSelections[item.id] || ""}
+                                onChange={(event) => setMenuNameSelections(prev => ({ ...prev, [item.id]: event.target.value }))}
+                                className="mt-1.5 w-full rounded-lg border border-[#d8cbb7] bg-white px-2 py-1.5 text-[10px] font-bold text-gray-800"
+                                aria-label={`Choose ${item.name} option`}
+                              >
+                                <option value="">Choose option</option>
+                                {nameChoices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+                              </select>
+                            )}
                             {(item.short_code || item.short_code_2) && (
                               <span className="inline-flex mt-1 text-[9px] font-mono font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
                                 [{String(item.short_code || item.short_code_2).toUpperCase()}]
@@ -2172,7 +2205,7 @@ export default function PetpoojaPOSPage() {
                     ) : (
                       <div className="space-y-1.5 max-h-44 overflow-y-auto">
                         {cartItems.map(c => (
-                          <div key={c.item.id} className="flex items-center justify-between text-xs py-1 border-b border-gray-50">
+                          <div key={c.item._cartKey || c.item.id} className="flex items-center justify-between text-xs py-1 border-b border-gray-50">
                             <div className="flex-1 pr-2">
                               <div className="font-bold text-gray-900 truncate">{c.item.name}</div>
                               <div className="text-[10px] text-gray-500 font-mono">₹{c.item.price} each</div>
@@ -2181,7 +2214,7 @@ export default function PetpoojaPOSPage() {
                             <div className="flex items-center gap-1.5 shrink-0">
                               <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
                                 <button
-                                  onClick={() => removeFromCart(c.item.id)}
+                                  onClick={() => removeFromCart(c.item.id, c.item.name)}
                                   className="w-5 h-5 flex items-center justify-center hover:bg-gray-200 rounded text-gray-700"
                                 >
                                   -
