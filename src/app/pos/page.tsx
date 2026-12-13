@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu";
-import { TableSection, DEFAULT_TABLE_SECTIONS, extractAllTableNumbers, getSectionNameForTable } from "@/lib/tableConfig";
+import { TableSection, DEFAULT_TABLE_SECTIONS, extractAllTableNumbers, formatPosTableLabel, getSectionNameForTable } from "@/lib/tableConfig";
 import { openWhatsApp, formatBillWhatsAppMessage } from "@/lib/whatsapp";
 import StationSecurityGuard, { lockCurrentStation } from "@/components/common/StationSecurityGuard";
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
@@ -1655,7 +1655,7 @@ export default function PetpoojaPOSPage() {
                       <div>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-lg sm:text-xl font-black text-gray-900 font-mono">
-                            T-{t.tableNumber.padStart(2, '0')}
+                            {formatPosTableLabel(t.tableNumber, t.sectionName)}
                           </span>
                           <span className="text-[9px] sm:text-[10px] text-gray-400 font-bold">
                             [{t.sectionName}]
@@ -1756,7 +1756,7 @@ export default function PetpoojaPOSPage() {
                   <div className="font-mono font-black text-sm text-[#A18D6D] truncate">
                     {selectedTable?.startsWith("Takeaway") || selectedTable?.startsWith("Swiggy") || selectedTable?.startsWith("Zomato") 
                       ? selectedTable 
-                      : `T-${selectedTable?.padStart(2, '0')}`}
+                      : formatPosTableLabel(selectedTable || "", getSectionNameForTable(selectedTable || "", sections))}
                   </div>
                   {activeGroup && (
                     <div className="text-[10px] text-gray-400 font-mono leading-none mt-0.5">
@@ -1970,7 +1970,7 @@ export default function PetpoojaPOSPage() {
                     <div className="flex items-center justify-between gap-2 max-w-full">
                       <div className="min-w-0">
                         <span className="text-[11px] text-gray-400 font-bold block truncate">
-                          {cartItemCount > 0 ? `${cartItemCount} New Item${cartItemCount > 1 ? 's' : ''}` : 'Running Orders'} • T-{selectedTable?.padStart(2, '0')}
+                          {cartItemCount > 0 ? `${cartItemCount} New Item${cartItemCount > 1 ? 's' : ''}` : 'Running Orders'} • {formatPosTableLabel(selectedTable || "", getSectionNameForTable(selectedTable || "", sections))}
                         </span>
                         <span className="text-lg font-black font-mono text-[#e8d5b5]">
                           ₹{combinedSubtotal}

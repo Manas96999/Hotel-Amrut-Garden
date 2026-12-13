@@ -4,6 +4,55 @@ export interface TableSection {
   tables: string[];
 }
 
+export function getTableCodePrefix(section: Pick<TableSection, 'id' | 'name'> | string): string | null {
+  const label = typeof section === 'string' ? section : `${section.id} ${section.name}`;
+  const normalized = label.toUpperCase();
+  if (normalized.includes('GROUND')) return 'G';
+  if (normalized.includes('AC')) return 'A';
+  if (normalized.includes('GARDEN') || normalized.includes('ROOFTOP') || normalized.includes('ROOF')) return 'R';
+  if (normalized.includes('TERRACE')) return 'T';
+  return null;
+}
+
+/** Normalize an entered table code to its floor-specific code (G16, A1, R4, etc.). */
+export function normalizeTableCodeForSection(value: string, section: Pick<TableSection, 'id' | 'name'> | string): string {
+  let code = String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!code) return '';
+  const prefix = getTableCodePrefix(section);
+
+  // Accept the display form (T-G1) and common mistyped forms (TG-16 / TA16).
+  if (code.startsWith('T-')) code = code.slice(2);
+  else if (prefix && prefix !== 'T' && code.startsWith('T')) {
+    const withoutDisplayPrefix = code.slice(1);
+    if (withoutDisplayPrefix.startsWith(prefix) || /^\d/.test(withoutDisplayPrefix)) code = withoutDisplayPrefix;
+  } else if (prefix === 'T' && code.startsWith('TT')) {
+    code = code.slice(1);
+  }
+
+  if (!prefix) return code;
+  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const alreadyPrefixed = code.match(new RegExp(`^${escapedPrefix}[-_]*(.+)$`));
+  if (alreadyPrefixed) return `${prefix}${alreadyPrefixed[1].replace(/^[-_]+/, '')}`;
+  if (/^\d+$/.test(code)) return `${prefix}${code}`;
+  return code;
+}
+
+export function formatPosTableLabel(tableNumber: string, sectionName: string): string {
+  const code = normalizeTableCodeForSection(tableNumber, sectionName);
+  return /^\d+$/.test(code) ? `T-${code.padStart(2, '0')}` : `T-${code}`;
+}
+
+export function compareTableCodes(a: string, b: string): number {
+  const left = String(a).match(/^([^\d]*)(\d+)$/);
+  const right = String(b).match(/^([^\d]*)(\d+)$/);
+  if (left && right) {
+    const prefixOrder = left[1].localeCompare(right[1], undefined, { sensitivity: 'base' });
+    if (prefixOrder !== 0) return prefixOrder;
+    return Number(left[2]) - Number(right[2]);
+  }
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+}
+
 export const DEFAULT_TABLE_SECTIONS: TableSection[] = [
   { id: "GROUND", name: "Ground Floor", tables: ["1", "2", "3", "4", "5"] },
   { id: "AC_HALL", name: "AC Family Hall", tables: ["6", "7", "8", "9", "10"] },
@@ -29,12 +78,7 @@ export function extractAllTableNumbers(sections: TableSection[]): string[] {
     return Array.from({ length: 15 }, (_, i) => String(i + 1));
   }
 
-  return Array.from(set).sort((a, b) => {
-    const numA = parseInt(a, 10);
-    const numB = parseInt(b, 10);
-    if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
-    return a.localeCompare(b);
-  });
+  return Array.from(set).sort(compareTableCodes);
 }
 
 export function getSectionNameForTable(tableNumber: string, sections: TableSection[]): string {
