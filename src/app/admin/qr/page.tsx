@@ -8,7 +8,7 @@ import {
   AlertCircle, LayoutGrid, ArrowRight, ShieldCheck, CheckCircle2 
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { TableSection, DEFAULT_TABLE_SECTIONS, compareTableCodes, extractAllTableNumbers, getTableCodePrefix, normalizeTableCodeForSection } from "@/lib/tableConfig";
+import { TableSection, DEFAULT_TABLE_SECTIONS, compareTableCodes, extractAllTableNumbers, getNextTableNumber, getTableCodePrefix, normalizeTableCodeForSection } from "@/lib/tableConfig";
 
 export default function TablesAndFloorsPage() {
   const [activeTab, setActiveTab] = useState<"floors" | "print">("floors");
@@ -164,7 +164,7 @@ export default function TablesAndFloorsPage() {
   const handleAddRangeTables = (secId: string) => {
     const section = sections.find(s => s.id === secId);
     if (!section) return;
-    const fromStr = (tableInputs[secId]?.rangeFrom || "").trim();
+    const fromStr = (tableInputs[secId]?.rangeFrom || String(getNextTableNumber(section))).trim();
     const toStr = (tableInputs[secId]?.rangeTo || "").trim();
 
     const from = parseInt(fromStr, 10);
@@ -445,7 +445,10 @@ export default function TablesAndFloorsPage() {
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-2">
-                        {sec.tables.map(tNum => (
+                        {sec.tables.slice().sort((a, b) => compareTableCodes(
+                          normalizeTableCodeForSection(a, sec),
+                          normalizeTableCodeForSection(b, sec)
+                        )).map(tNum => (
                           <div
                             key={tNum}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF7F2] hover:bg-[#F3EDE3] border border-[#e8dfd3] rounded-xl text-xs font-bold text-[#1E1B16] group transition"
@@ -503,11 +506,11 @@ export default function TablesAndFloorsPage() {
                       <span className="block text-xs font-bold text-[#1E1B16]">
                         ⚡ Add Multiple Range (Quick)
                       </span>
-                      <p className="text-[10px] text-gray-500">New tables use this floor’s code{getTableCodePrefix(sec) ? ` (${getTableCodePrefix(sec)}16 → T-${getTableCodePrefix(sec)}16 in POS)` : ""}.</p>
+                      <p className="text-[10px] text-gray-500">Blank start begins after the last {sec.name} table: {getTableCodePrefix(sec) || ""}{getNextTableNumber(sec)}.</p>
                       <div className="flex items-center gap-2">
                         <input
                           type="number"
-                          placeholder="From (16)"
+                          placeholder={`From (${getTableCodePrefix(sec) || ""}${getNextTableNumber(sec)})`}
                           value={secInput.rangeFrom}
                           onChange={(e) => setTableInputs({
                             ...tableInputs,

@@ -14,6 +14,16 @@ export function getTableCodePrefix(section: Pick<TableSection, 'id' | 'name'> | 
   return null;
 }
 
+export function getNextTableNumber(section: Pick<TableSection, 'id' | 'name' | 'tables'>): number {
+  const prefix = getTableCodePrefix(section);
+  const numbers = (section.tables || []).map(table => {
+    const code = normalizeTableCodeForSection(table, section);
+    const suffix = prefix && code.startsWith(prefix) ? code.slice(prefix.length) : code;
+    return /^\d+$/.test(suffix) ? Number(suffix) : 0;
+  });
+  return Math.max(0, ...numbers) + 1;
+}
+
 /** Normalize an entered table code to its floor-specific code (G16, A1, R4, etc.). */
 export function normalizeTableCodeForSection(value: string, section: Pick<TableSection, 'id' | 'name'> | string): string {
   let code = String(value || '').trim().toUpperCase().replace(/\s+/g, '');

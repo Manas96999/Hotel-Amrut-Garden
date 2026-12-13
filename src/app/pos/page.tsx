@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu";
-import { TableSection, DEFAULT_TABLE_SECTIONS, extractAllTableNumbers, formatPosTableLabel, getSectionNameForTable } from "@/lib/tableConfig";
+import { TableSection, DEFAULT_TABLE_SECTIONS, compareTableCodes, extractAllTableNumbers, formatPosTableLabel, getSectionNameForTable, normalizeTableCodeForSection } from "@/lib/tableConfig";
 import { openWhatsApp, formatBillWhatsAppMessage } from "@/lib/whatsapp";
 import StationSecurityGuard, { lockCurrentStation } from "@/components/common/StationSecurityGuard";
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
@@ -484,10 +484,16 @@ export default function PetpoojaPOSPage() {
   const configuredTables = extractAllTableNumbers(sections);
   const activeOrderTables = Object.keys(tableGroups).filter(t => !t.match(/^(Swiggy|Zomato|Takeaway)/i));
   const allTableNumbers = Array.from(new Set([...configuredTables, ...activeOrderTables])).sort((a, b) => {
-    const numA = parseInt(a, 10);
-    const numB = parseInt(b, 10);
-    if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
-    return a.localeCompare(b);
+    const sectionIndexA = sections.findIndex(section => section.tables?.includes(a));
+    const sectionIndexB = sections.findIndex(section => section.tables?.includes(b));
+    if (sectionIndexA !== sectionIndexB) {
+      if (sectionIndexA < 0) return 1;
+      if (sectionIndexB < 0) return -1;
+      return sectionIndexA - sectionIndexB;
+    }
+    const sectionA = sectionIndexA >= 0 ? sections[sectionIndexA] : getSectionNameForTable(a, sections);
+    const sectionB = sectionIndexB >= 0 ? sections[sectionIndexB] : getSectionNameForTable(b, sections);
+    return compareTableCodes(normalizeTableCodeForSection(a, sectionA), normalizeTableCodeForSection(b, sectionB));
   });
 
   const tablesList = allTableNumbers.map(tNum => {
