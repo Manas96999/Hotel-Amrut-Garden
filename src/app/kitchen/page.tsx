@@ -6,7 +6,7 @@ import { Bell, Clock, CheckCircle, Printer, ChefHat, ArrowLeft, Lock, Settings }
 import { useLive } from "@/lib/useLive";
 import StationSecurityGuard, { lockCurrentStation } from "@/components/common/StationSecurityGuard";
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
-import { dispatchKitchenKotPrint } from "@/lib/printerService";
+import { dispatchKitchenKotPrint, hasPosKotIntent, shouldRetryKotPrint } from "@/lib/printerService";
 
 function escapeHtml(str: any): string {
   return String(str || '')
@@ -111,6 +111,7 @@ export default function KitchenDashboard() {
         returnPath: '/kitchen',
       },
       "kot",
+      order.id,
     );
   };
 
@@ -219,8 +220,14 @@ export default function KitchenDashboard() {
           if (knownOrderIdsRef.current) {
             for (const o of [...uniqueOrders].reverse()) {
               if (!knownOrderIdsRef.current.has(String(o.id)) && o.status === 'received') {
+                if (hasPosKotIntent((o as any).client_key)) continue;
                 try { announceNewOrder(o); } catch (err) { console.error('announceNewOrder error', err); }
               }
+            }
+          }
+          for (const order of uniqueOrders) {
+            if (order.status === 'received' && shouldRetryKotPrint(order.id) && !hasPosKotIntent((order as any).client_key)) {
+              printKOT(order);
             }
           }
           knownOrderIdsRef.current = nowIds;

@@ -19,7 +19,110 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
 };
 
 const STORAGE_KEY = "wb_printer_settings";
+const KOT_PRINT_TRACKER_KEY = "wb_kot_print_tracker_v1";
+const POS_KOT_INTENTS_KEY = "wb_pos_kot_intents_v1";
+const KOT_PRINT_PENDING_TTL_MS = 2 * 60 * 1000;
+const KOT_PRINT_RETRY_DELAY_MS = 30 * 1000;
+const POS_KOT_INTENT_TTL_MS = 3 * 60 * 1000;
 let qzSecurityConfigured = false;
+
+type KotPrintRecord = {
+  state: "pending" | "printed" | "failed";
+  updatedAt: number;
+  retryAt?: number;
+};
+
+function readKotPrintTracker(): Record<string, KotPrintRecord> {
+  if (typeof window === "undefined") return {};
+  try {
+    const value = JSON.parse(localStorage.getItem(KOT_PRINT_TRACKER_KEY) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeKotPrintRecord(orderId: string, record: KotPrintRecord): void {
+  if (typeof window === "undefined") return;
+  try {
+    const records = readKotPrintTracker();
+    records[orderId] = record;
+    const recent = Object.entries(records)
+      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+      .slice(0, 500);
+    localStorage.setItem(KOT_PRINT_TRACKER_KEY, JSON.stringify(Object.fromEntries(recent)));
+  } catch (err) {
+    console.warn("KOT print tracker could not be saved:", err);
+  }
+}
+
+export function shouldRetryKotPrint(orderId: string | number): boolean {
+  const record = readKotPrintTracker()[String(orderId)];
+  return record?.state === "failed" && Number(record.retryAt || 0) <= Date.now();
+}
+
+export function shouldAttemptKotPrint(orderId: string | number): boolean {
+  const record = readKotPrintTracker()[String(orderId)];
+  if (!record) return true;
+  if (record.state === "printed") return false;
+  if (record.state === "pending" && Date.now() - record.updatedAt < KOT_PRINT_PENDING_TTL_MS) return false;
+  return record.state === "failed" && Number(record.retryAt || 0) <= Date.now();
+}
+
+export function registerPosKotIntent(clientKey: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const now = Date.now();
+    const raw = JSON.parse(localStorage.getItem(POS_KOT_INTENTS_KEY) || "{}");
+    const intents = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    for (const [key, timestamp] of Object.entries(intents)) {
+      if (now - Number(timestamp) > POS_KOT_INTENT_TTL_MS) delete intents[key];
+    }
+    intents[clientKey] = now;
+    localStorage.setItem(POS_KOT_INTENTS_KEY, JSON.stringify(intents));
+  } catch (err) {
+    console.warn("POS KOT intent could not be saved:", err);
+  }
+}
+
+export function clearPosKotIntent(clientKey: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(POS_KOT_INTENTS_KEY) || "{}");
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      delete raw[clientKey];
+      localStorage.setItem(POS_KOT_INTENTS_KEY, JSON.stringify(raw));
+    }
+  } catch {}
+}
+
+export function hasPosKotIntent(clientKey: unknown): boolean {
+  if (typeof window === "undefined" || !clientKey) return false;
+  try {
+    const raw = JSON.parse(localStorage.getItem(POS_KOT_INTENTS_KEY) || "{}");
+    const timestamp = Number(raw?.[String(clientKey)] || 0);
+    return timestamp > 0 && Date.now() - timestamp <= POS_KOT_INTENT_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+function claimKotPrint(orderId: string): boolean {
+  const record = readKotPrintTracker()[orderId];
+  const now = Date.now();
+  if (record?.state === "printed") return false;
+  if (record?.state === "pending" && now - record.updatedAt < KOT_PRINT_PENDING_TTL_MS) return false;
+  if (record?.state === "failed" && Number(record.retryAt || 0) > now) return false;
+  writeKotPrintRecord(orderId, { state: "pending", updatedAt: now });
+  return true;
+}
+
+function finishKotPrint(orderId: string, success: boolean): void {
+  const now = Date.now();
+  writeKotPrintRecord(orderId, success
+    ? { state: "printed", updatedAt: now }
+    : { state: "failed", updatedAt: now, retryAt: now + KOT_PRINT_RETRY_DELAY_MS });
+}
 
 function getErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
@@ -689,19 +792,27 @@ export function showManualReprintToast(
 export async function dispatchKitchenKotPrint(
   payload: KotPayload,
   type: "kot",
-): Promise<{ kitchenOk: boolean }> {
+  orderId: string | number,
+): Promise<{ kitchenOk: boolean; duplicate?: boolean }> {
   const settings = loadPrinterSettings();
   const kitchenHtml = buildKitchenKotHtml(payload);
+  const printId = String(orderId);
+
+  if (!claimKotPrint(printId)) {
+    return { kitchenOk: true, duplicate: true };
+  }
 
   if (settings.silentBridgeEnabled) {
     try {
       await printViaQZTray(type, buildKitchenEscPosText(payload));
+      finishKotPrint(printId, true);
       toast.success(`Sent silently via QZ Tray to ${settings.kitchenPrinter}`, {
         icon: "🖨️",
         duration: 2500,
       });
       return { kitchenOk: true };
     } catch (err) {
+      finishKotPrint(printId, false);
       console.error("Kitchen KOT printing failed:", err);
       const errorMessage = getErrorMessage(err);
       toast.error(
@@ -713,6 +824,7 @@ export async function dispatchKitchenKotPrint(
   }
 
   const kitchenOk = openBrowserPrintWindow(kitchenHtml);
+  finishKotPrint(printId, kitchenOk);
   if (!kitchenOk) {
     toast.error("Please allow popups to print Kitchen KOT");
   }

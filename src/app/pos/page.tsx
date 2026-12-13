@@ -24,7 +24,15 @@ import { TableSection, DEFAULT_TABLE_SECTIONS, extractAllTableNumbers, getSectio
 import { openWhatsApp, formatBillWhatsAppMessage } from "@/lib/whatsapp";
 import StationSecurityGuard, { lockCurrentStation } from "@/components/common/StationSecurityGuard";
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
-import { printFinalCustomerBill } from "@/lib/printerService";
+import {
+  clearPosKotIntent,
+  dispatchKitchenKotPrint,
+  hasPosKotIntent,
+  printFinalCustomerBill,
+  registerPosKotIntent,
+  shouldAttemptKotPrint,
+  shouldRetryKotPrint,
+} from "@/lib/printerService";
 import { generateShortCode } from "@/lib/menuSource";
 
 const DEFAULT_CAPTAINS = [
@@ -297,6 +305,42 @@ export default function PetpoojaPOSPage() {
   }, []);
 
   const billingSeenRef = React.useRef<Set<string> | null>(null);
+  const kotSeenRef = React.useRef<Set<string> | null>(null);
+
+  const printIncomingOrderKot = (order: any) => {
+    let items: any[] = [];
+    try {
+      items = typeof order.items === "string" ? JSON.parse(order.items) : order.items;
+    } catch {}
+    if (!Array.isArray(items)) items = [];
+
+    const notes = items
+      .filter((item: any) => item?.id === "NOTE")
+      .map((item: any) => String(item.name || ""))
+      .filter(Boolean)
+      .join(" | ");
+    const foodItems = items
+      .filter((item: any) => item && !["NOTE", "SETTLEMENT_INFO", "PAYMENT_METHOD", "CUSTOMER_INFO"].includes(item.id))
+      .map((item: any) => ({
+        name: String(item.name || "Dish"),
+        qty: Number(item.qty || 1),
+        price: Number(item.price || 0),
+      }));
+
+    if (foodItems.length === 0) return;
+    dispatchKitchenKotPrint(
+      {
+        orderNumber: order.order_number || order.id,
+        tableNumber: String(order.table_number || ""),
+        items: foodItems,
+        notes,
+        timestamp: order.created_at,
+        returnPath: "/pos",
+      },
+      "kot",
+      order.id,
+    );
+  };
 
   const fetchOrders = async () => {
     try {
@@ -304,6 +348,38 @@ export default function PetpoojaPOSPage() {
       if (res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.orders)) {
+          const currentKotIds = new Set<string>(json.orders.map((order: any) => String(order.id)));
+          const now = Date.now();
+          if (kotSeenRef.current) {
+            for (const order of json.orders) {
+              const orderId = String(order.id);
+              if (order.status === "received" && !kotSeenRef.current.has(orderId) && !hasPosKotIntent(order.client_key)) {
+                printIncomingOrderKot(order);
+              }
+            }
+          } else {
+            // If POS opens just after a waiter order arrived, pick up recent unprinted KOTs
+            // without reprinting older orders already settled into the shift.
+            for (const order of json.orders) {
+              const createdAt = Date.parse(String(order.created_at || ""));
+              if (
+                order.status === "received" &&
+                Number.isFinite(createdAt) &&
+                now - createdAt <= 3 * 60 * 1000 &&
+                shouldAttemptKotPrint(order.id) &&
+                !hasPosKotIntent(order.client_key)
+              ) {
+                printIncomingOrderKot(order);
+              }
+            }
+          }
+          for (const order of json.orders) {
+            if (order.status === "received" && shouldRetryKotPrint(order.id) && !hasPosKotIntent(order.client_key)) {
+              printIncomingOrderKot(order);
+            }
+          }
+          kotSeenRef.current = currentKotIds;
+
           // Chime when a table newly requests the bill (replaces the old realtime listener)
           const billingNow = new Set<string>(json.orders.filter((o: any) => o.status === 'billing').map((o: any) => String(o.id)));
           if (billingSeenRef.current) {
@@ -557,6 +633,35 @@ export default function PetpoojaPOSPage() {
   const serviceCharge = applyServiceCharge ? Math.round(discountedSubtotal * 0.05) : 0;
   const grandTotal = discountedSubtotal + acCharge + gst + serviceCharge;
 
+  const printKOTSlip = async (
+    tableNumber: string,
+    orderNumber: string | number,
+    orderId: string | number,
+    items: any[],
+    notes: string,
+    captain: string,
+  ) => {
+    const kotItems = (items || []).map((cartItem: any) => ({
+      name: String(cartItem.item?.name || cartItem.name || "Item"),
+      qty: Number(cartItem.qty || 1),
+      price: Number(cartItem.item?.price ?? cartItem.price ?? 0),
+    }));
+
+    await dispatchKitchenKotPrint(
+      {
+        orderNumber,
+        tableNumber,
+        items: kotItems,
+        notes,
+        captain,
+        timestamp: new Date().toISOString(),
+        returnPath: "/pos",
+      },
+      "kot",
+      orderId,
+    );
+  };
+
   // 1. PUNCH KOT (Saves to Kitchen via secure backend API & alerts speech engine)
   const handlePunchKOT = async () => {
     if (!selectedTable) return;
@@ -585,9 +690,12 @@ export default function PetpoojaPOSPage() {
       });
     }
 
+    let posKotIntentKey: string | null = null;
     try {
       const orderBody = { table_number: selectedTable, items: formattedItems };
       const idemKey = newKey();
+      posKotIntentKey = idemKey;
+      registerPosKotIntent(idemKey);
       let res: Response;
       try {
         res = await fetch("/api/orders", {
@@ -598,6 +706,8 @@ export default function PetpoojaPOSPage() {
       } catch (netErr) {
         if (isNetworkError(netErr)) {
           // No connection: keep the order on this device and send it automatically when back online
+          clearPosKotIntent(idemKey);
+          posKotIntentKey = null;
           enqueueOrder(idemKey, orderBody);
           toast("Offline — order saved on this device, will reach the kitchen automatically", { icon: "📶", duration: 5000 });
           setCart({});
@@ -619,6 +729,23 @@ export default function PetpoojaPOSPage() {
         duration: 3500
       });
 
+      if (data.order?.id !== undefined && data.order?.id !== null) {
+        await printKOTSlip(
+          selectedTable,
+          orderNumber,
+          data.order.id,
+          cartItems,
+          cookingNotes,
+          selectedCaptain,
+        );
+        clearPosKotIntent(idemKey);
+        posKotIntentKey = null;
+      } else {
+        clearPosKotIntent(idemKey);
+        posKotIntentKey = null;
+        console.error("POS order response did not include an id; KOT print was skipped for deduplication safety.");
+      }
+
       // Reset cart and switch to bill view so staff sees running KOT
       setCart({});
       setCookingNotes("");
@@ -629,6 +756,7 @@ export default function PetpoojaPOSPage() {
       toast.error(err.message || "Failed to punch KOT");
       return null;
     } finally {
+      if (posKotIntentKey) clearPosKotIntent(posKotIntentKey);
       setIsPunching(false);
     }
   };
@@ -2273,11 +2401,11 @@ export default function PetpoojaPOSPage() {
                       <button
                         onClick={handlePunchKOT}
                         disabled={isPunching}
-                        title="The Kitchen screen prints this KOT when Auto-KOT is enabled."
+                        title="Punches this KOT and sends it to the Kitchen Printer through QZ Tray."
                         className="flex-1 py-3 px-3 bg-[#1E1B16] hover:bg-black text-white font-black text-xs uppercase tracking-wider rounded-xl transition shadow-md flex items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-50"
                       >
                         <Send size={15} />
-                        <span>{isPunching ? "Punching..." : "🔥 Send KOT to Kitchen"}</span>
+                        <span>{isPunching ? "Punching..." : "🔥 KOT & Print Slip"}</span>
                       </button>
                     </div>
                   )}
