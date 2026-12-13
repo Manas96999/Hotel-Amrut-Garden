@@ -8,8 +8,8 @@ export function getTableCodePrefix(section: Pick<TableSection, 'id' | 'name'> | 
   const label = typeof section === 'string' ? section : `${section.id} ${section.name}`;
   const normalized = label.toUpperCase();
   if (normalized.includes('GROUND')) return 'G';
-  if (normalized.includes('AC')) return 'A';
   if (normalized.includes('GARDEN') || normalized.includes('ROOFTOP') || normalized.includes('ROOF')) return 'R';
+  if (/(?:^|[^A-Z])AC(?:$|[^A-Z])/.test(normalized)) return 'A';
   if (normalized.includes('TERRACE')) return 'T';
   return null;
 }
@@ -41,6 +41,8 @@ export function normalizeTableCodeForSection(value: string, section: Pick<TableS
 
   if (!prefix) return code;
   const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const existingFloorCode = code.match(/^([GART])[-_]*(\d+)$/);
+  if (existingFloorCode) return `${prefix}${existingFloorCode[2]}`;
   const alreadyPrefixed = code.match(new RegExp(`^${escapedPrefix}[-_]*(.+)$`));
   if (alreadyPrefixed) return `${prefix}${alreadyPrefixed[1].replace(/^[-_]+/, '')}`;
   if (/^\d+$/.test(code)) return `${prefix}${code}`;
