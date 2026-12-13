@@ -302,11 +302,11 @@ export default function DailyCollectionPage() {
                 <p className="text-[11px] text-slate-400 mt-3">Previous day balance is prefilled from the last finalized collection. Adjust it if the amount carried into the drawer differs.</p>
               </div>
 
-              <div className="bg-slate-900 text-white rounded-2xl p-5 flex flex-col justify-between">
-                <div><div className="text-xs uppercase tracking-wider text-slate-400 font-bold">Expected Cash in Drawer</div><div className="text-3xl sm:text-4xl font-black font-mono mt-2">{money(expectedCash)}</div>
-                  <div className="mt-5 space-y-2 text-sm"><div className="flex justify-between"><span>Previous day balance</span><b>{money(amounts.previousBalance)}</b></div><div className="flex justify-between"><span>(+) Cash sales</span><b>{money(effectiveCash)}</b></div><div className="flex justify-between"><span>(+) Cash top-up</span><b>{money(amounts.topUp)}</b></div><div className="flex justify-between text-rose-300"><span>(−) Expense / withdrawal / returns</span><b>−{money(amounts.expense + amounts.withdrawal + amounts.salesReturn)}</b></div></div>
+              <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-5 flex flex-col justify-between">
+                <div><div className="text-xs uppercase tracking-wider text-slate-500 font-bold">Expected Cash in Drawer</div><div className="text-3xl sm:text-4xl font-black font-mono mt-2 text-slate-950">{money(expectedCash)}</div>
+                  <div className="mt-5 space-y-2 text-sm text-slate-700"><div className="flex justify-between"><span>Previous day balance</span><b>{money(amounts.previousBalance)}</b></div><div className="flex justify-between"><span>(+) Cash sales</span><b>{money(effectiveCash)}</b></div><div className="flex justify-between"><span>(+) Cash top-up</span><b>{money(amounts.topUp)}</b></div><div className="flex justify-between text-rose-700"><span>(−) Expense / withdrawal / returns</span><b>−{money(amounts.expense + amounts.withdrawal + amounts.salesReturn)}</b></div></div>
                 </div>
-                <div className={`mt-5 rounded-xl px-3 py-3 font-bold text-sm ${variance === 0 ? 'bg-emerald-500/15 text-emerald-200' : variance > 0 ? 'bg-blue-500/15 text-blue-200' : 'bg-rose-500/15 text-rose-200'}`}>
+                <div className={`mt-5 rounded-xl px-3 py-3 font-bold text-sm ${variance === 0 ? 'bg-emerald-50 text-emerald-800' : variance > 0 ? 'bg-blue-50 text-blue-800' : 'bg-rose-50 text-rose-800'}`}>
                   {variance === 0 ? 'Drawer balanced' : variance > 0 ? `Cash overage ${money(variance)}` : `Cash shortage ${money(Math.abs(variance))}`}
                 </div>
               </div>
