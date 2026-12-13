@@ -24,7 +24,7 @@ import { TableSection, DEFAULT_TABLE_SECTIONS, extractAllTableNumbers, getSectio
 import { openWhatsApp, formatBillWhatsAppMessage } from "@/lib/whatsapp";
 import StationSecurityGuard, { lockCurrentStation } from "@/components/common/StationSecurityGuard";
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
-import { dispatchKitchenKotPrint, printFinalCustomerBill } from "@/lib/printerService";
+import { printFinalCustomerBill } from "@/lib/printerService";
 import { generateShortCode } from "@/lib/menuSource";
 
 const DEFAULT_CAPTAINS = [
@@ -558,7 +558,7 @@ export default function PetpoojaPOSPage() {
   const grandTotal = discountedSubtotal + acCharge + gst + serviceCharge;
 
   // 1. PUNCH KOT (Saves to Kitchen via secure backend API & alerts speech engine)
-  const handlePunchKOT = async (autoPrintKOT = true) => {
+  const handlePunchKOT = async () => {
     if (!selectedTable) return;
     if (cartItems.length === 0) return toast.error("Please add at least 1 dish to punch KOT");
     if (isPunching) return;
@@ -618,10 +618,6 @@ export default function PetpoojaPOSPage() {
         icon: "🔥",
         duration: 3500
       });
-
-      if (autoPrintKOT) {
-        printKOTSlip(selectedTable, orderNumber, cartItems, cookingNotes, selectedCaptain);
-      }
 
       // Reset cart and switch to bill view so staff sees running KOT
       setCart({});
@@ -1016,25 +1012,6 @@ export default function PetpoojaPOSPage() {
     printWindow.document.open();
     printWindow.document.write(invoiceHtml);
     printWindow.document.close();
-  };
-
-  // 5. SPLIT KOT PRINTING (Job 1: Kitchen Printer without prices, Job 2: Billing Counter Printer with prices & subtotal)
-  const printKOTSlip = (tableNumber: string, orderNumber: number, items: any[], notes: string, captain: string) => {
-    const kotItems = (items || []).map((c: any) => ({
-      name: String(c.item?.name || c.name || "Item"),
-      qty: Number(c.qty || 1),
-      price: Number(c.item?.price ?? c.price ?? 0),
-    }));
-
-    dispatchKitchenKotPrint({
-      orderNumber,
-      tableNumber,
-      items: kotItems,
-      notes,
-      captain,
-      timestamp: new Date().toISOString(),
-      returnPath: "/pos",
-    }, "kot");
   };
 
   // WhatsApp Bill Handlers
@@ -2294,20 +2271,13 @@ export default function PetpoojaPOSPage() {
                   {cartItemCount > 0 && (
                     <div className="flex flex-col sm:flex-row gap-2 w-full">
                       <button
-                        onClick={() => handlePunchKOT(true)}
+                        onClick={handlePunchKOT}
                         disabled={isPunching}
+                        title="The Kitchen screen prints this KOT when Auto-KOT is enabled."
                         className="flex-1 py-3 px-3 bg-[#1E1B16] hover:bg-black text-white font-black text-xs uppercase tracking-wider rounded-xl transition shadow-md flex items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-50"
                       >
-                        <Printer size={15} />
-                        <span>{isPunching ? "Punching..." : "🔥 KOT & Print Slip"}</span>
-                      </button>
-                      <button
-                        onClick={() => handlePunchKOT(false)}
-                        disabled={isPunching}
-                        className="py-2.5 sm:py-3 px-3 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs rounded-xl transition border border-gray-200 flex items-center justify-center gap-1 active:scale-[0.98] disabled:opacity-50"
-                        title="Send to kitchen without printing"
-                      >
-                        <span>🔥 KOT Only</span>
+                        <Send size={15} />
+                        <span>{isPunching ? "Punching..." : "🔥 Send KOT to Kitchen"}</span>
                       </button>
                     </div>
                   )}
@@ -2466,7 +2436,7 @@ export default function PetpoojaPOSPage() {
                       {selectedTable?.toLowerCase().includes('swiggy') ? (
                         <button
                           onClick={async () => {
-                            const newId = await handlePunchKOT(false);
+                            const newId = await handlePunchKOT();
                             const group = tableGroups[selectedTable || ''];
                             const ids = Array.from(new Set([...(group ? group.orders.map((o: any) => o.id) : []), ...(newId ? [newId] : [])]));
                             if (ids.length > 0) {
@@ -2480,7 +2450,7 @@ export default function PetpoojaPOSPage() {
                       ) : selectedTable?.toLowerCase().includes('zomato') ? (
                         <button
                           onClick={async () => {
-                            const newId = await handlePunchKOT(false);
+                            const newId = await handlePunchKOT();
                             const group = tableGroups[selectedTable || ''];
                             const ids = Array.from(new Set([...(group ? group.orders.map((o: any) => o.id) : []), ...(newId ? [newId] : [])]));
                             if (ids.length > 0) {
@@ -2495,7 +2465,7 @@ export default function PetpoojaPOSPage() {
                         <>
                           <button
                             onClick={async () => {
-                              const newId = await handlePunchKOT(false);
+                              const newId = await handlePunchKOT();
                               const group = tableGroups[selectedTable || ''];
                               const ids = Array.from(new Set([...(group ? group.orders.map((o: any) => o.id) : []), ...(newId ? [newId] : [])]));
                               if (ids.length > 0) {
@@ -2508,7 +2478,7 @@ export default function PetpoojaPOSPage() {
                           </button>
                           <button
                             onClick={async () => {
-                              const newId = await handlePunchKOT(false);
+                              const newId = await handlePunchKOT();
                               const group = tableGroups[selectedTable || ''];
                               const ids = Array.from(new Set([...(group ? group.orders.map((o: any) => o.id) : []), ...(newId ? [newId] : [])]));
                               if (ids.length > 0) {
@@ -3459,3 +3429,4 @@ export default function PetpoojaPOSPage() {
     </StationSecurityGuard>
   );
 }
+
