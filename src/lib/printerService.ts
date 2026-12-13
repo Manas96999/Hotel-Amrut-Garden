@@ -506,26 +506,20 @@ export function buildKitchenKotHtml(payload: KotPayload): string {
 /**
  * Job 2 (target: "BILLING") - Browser HTML 80mm fallback:
  * Clean 80mm thermal Billing/Counter KOT copy containing Order/KOT number,
- * Table number, Timestamp, Items, Quantities, Unit prices, and Subtotal.
+ * Table number, Timestamp, item names, quantities, and notes only. No prices or amounts.
  */
 export function buildBillingKotHtml(payload: KotPayload): string {
   const tableLabel = formatTableLabel(payload.tableNumber);
   const timeStr = formatTimestamp(payload.timestamp);
-  const subtotal = computeKotSubtotal(payload.items);
   const returnPath = payload.returnPath || "/pos";
 
   const rows = payload.items
     .map((item) => {
-      const unitPrice = Number(item.price) || 0;
       const qty = Number(item.qty) || 0;
-      const lineTotal = unitPrice * qty;
       return `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; font-size:12px; padding:5px 0; border-bottom:1px dashed #ccc;">
-        <div style="flex:1; padding-right:6px;">
-          <div style="font-weight:700;">${escapeHtml(qty)} x ${escapeHtml(item.name)}</div>
-          <div style="font-size:10px; color:#555;">@ ₹${unitPrice.toFixed(0)}</div>
-        </div>
-        <span style="font-weight:800; white-space:nowrap;">₹${lineTotal.toFixed(0)}</span>
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; font-size:15px; font-weight:800; padding:6px 0; border-bottom:1px dashed #ccc;">
+        <span style="flex:1; padding-right:8px;">${escapeHtml(item.name)}</span>
+        <span style="font-size:16px; white-space:nowrap;">x${escapeHtml(qty)}</span>
       </div>`;
     })
     .join("");
@@ -565,16 +559,7 @@ export function buildBillingKotHtml(payload: KotPayload): string {
       <span>${payload.captain ? `Captain: ${escapeHtml(payload.captain)}` : "Station: BILLING"}</span>
     </div>
     <div class="divider"></div>
-    <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:bold; text-transform:uppercase; color:#444; padding-bottom:3px; border-bottom:1px solid #000;">
-      <span>Item / Rate</span>
-      <span>Amount</span>
-    </div>
     <div style="margin: 4px 0;">${rows}</div>
-    <div class="divider"></div>
-    <div style="display:flex; justify-content:space-between; font-weight:900; font-size:15px; padding:4px 0;">
-      <span>SUBTOTAL</span>
-      <span>₹${subtotal.toFixed(0)}</span>
-    </div>
     ${
       payload.notes
         ? `
@@ -636,12 +621,11 @@ export function buildKitchenEscPosText(payload: KotPayload): string {
 }
 
 /**
- * 80mm ESC/POS raw text payload for Billing Counter Printer (includes unit prices & subtotal + paper cut \x1D\x56\x00)
+ * 80mm ESC/POS raw text payload for Billing Counter KOT (no prices, includes paper cut \x1D\x56\x00)
  */
 export function buildBillingEscPosText(payload: KotPayload): string {
   const tableLabel = formatTableLabel(payload.tableNumber);
   const timeStr = formatTimestamp(payload.timestamp);
-  const subtotal = computeKotSubtotal(payload.items);
   const lines = [
     "\x1B\x40", // ESC @ initialize printer
     "     *** COUNTER KOT COPY ***",
@@ -651,14 +635,7 @@ export function buildBillingEscPosText(payload: KotPayload): string {
     `Time: ${timeStr}`,
     payload.captain ? `Captain: ${payload.captain}` : "",
     "------------------------------------------",
-    ...payload.items.map((i) => {
-      const unitPrice = Number(i.price) || 0;
-      const qty = Number(i.qty) || 0;
-      const total = unitPrice * qty;
-      return `${qty}x ${i.name} @ Rs.${unitPrice} = Rs.${total}`;
-    }),
-    "------------------------------------------",
-    `SUBTOTAL:                         Rs.${subtotal}`,
+    ...payload.items.map((i) => `${i.name}  x${i.qty}`),
     ...(payload.notes ? [`Note: ${payload.notes}`] : []),
     "------------------------------------------",
     "     Billing Counter Provisional Copy",
