@@ -22,6 +22,7 @@ import {
 import { IMenu } from "@/types/menu"
 import { motion, AnimatePresence } from "framer-motion"
 import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu"
+import { generateShortCode } from "@/lib/menuSource"
 
 function formatMenuItems(rawItems: any[], merchantId: string): IMenu[] {
   return (rawItems || []).map(item => {
@@ -74,6 +75,8 @@ function formatMenuItems(rawItems: any[], merchantId: string): IMenu[] {
       image: item.image_url || item.imageUrl || '/menu/placeholder.jpg',
       section: item.section || item.category || 'Main Course',
       isVeg: isVeg,
+      short_code: item.short_code || generateShortCode(item.name),
+      short_code_2: item.short_code_2 || undefined,
       createdAt: new Date(),
       updatedAt: new Date()
     } as unknown as IMenu;
@@ -208,7 +211,9 @@ function MerchantPage({ merchantId, token, isPosMode = false }: { merchantId: st
         const matchesTitle = item.title.toLowerCase().includes(q);
         const matchesDesc = (item.description || '').toLowerCase().includes(q);
         const matchesSection = (item.section || '').toLowerCase().includes(q);
-        if (!matchesTitle && !matchesDesc && !matchesSection) return false;
+        const matchesShortCode = (item.short_code || '').toLowerCase().includes(q);
+        const matchesAlternateShortCode = (item.short_code_2 || '').toLowerCase().includes(q);
+        if (!matchesTitle && !matchesDesc && !matchesSection && !matchesShortCode && !matchesAlternateShortCode) return false;
       }
 
       return true;
@@ -337,7 +342,7 @@ function MerchantPage({ merchantId, token, isPosMode = false }: { merchantId: st
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search dishes... (e.g. Paneer, Roti, Chicken, Biryani)"
+                    placeholder="Search dishes or short code... (e.g. Paneer, vh, mb)"
                     className="w-full bg-white pl-10 pr-10 py-2.5 rounded-full border border-[#e8e1d6] text-xs sm:text-sm text-[#1E1B16] placeholder:text-[#a39784] focus:outline-none focus:ring-2 focus:ring-[#A18D6D]/40 focus:border-[#A18D6D] transition-all shadow-xs"
                   />
                   {searchQuery && (
