@@ -863,24 +863,7 @@ export default function PetpoojaPOSPage() {
       : payMethod ? `PAID • ${payMethod}` : '';
     const upiPayAmt = (payMethod === 'SPLIT' && splitDetails) ? splitDetails.upi : gTotal;
 
-    const sentViaQz = await printFinalCustomerBill({
-      invoiceNumber: invoiceNo,
-      tableNumber,
-      timestamp: now.toISOString(),
-      items: billItems,
-      subtotal: subTot,
-      discount: discAmt,
-      tax: gstAmt,
-      serviceCharge: scAmt,
-      grandTotal: gTotal,
-      paymentMethod: payMethod,
-    });
-    if (sentViaQz) return;
-
-    const printWindow = window.open('', '', 'width=420,height=700');
-    if (!printWindow) return toast.error('Please allow popups to print receipts');
-
-    printWindow.document.write(`
+    const invoiceHtml = `
       <!DOCTYPE html>
       <html>
         <head>
@@ -1023,7 +1006,15 @@ export default function PetpoojaPOSPage() {
           </script>
         </body>
       </html>
-    `);
+    `;
+
+    const billPrintResult = await printFinalCustomerBill("bill", invoiceHtml);
+    if (billPrintResult !== "manual") return;
+
+    const printWindow = window.open('', '', 'width=420,height=700');
+    if (!printWindow) return toast.error('Please allow popups to print receipts');
+    printWindow.document.open();
+    printWindow.document.write(invoiceHtml);
     printWindow.document.close();
   };
 
@@ -1043,7 +1034,7 @@ export default function PetpoojaPOSPage() {
       captain,
       timestamp: new Date().toISOString(),
       returnPath: "/pos",
-    });
+    }, "kot");
   };
 
   // WhatsApp Bill Handlers
