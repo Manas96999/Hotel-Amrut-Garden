@@ -191,7 +191,12 @@ export async function GET(req: Request) {
     }
     const combinedRawOrders = [...(rawOrders || [])];
     const completedRows = combinedRawOrders.filter(o => o.status === 'completed');
-    const cancelledRows = combinedRawOrders.filter(o => ['rejected', 'archived'].includes(o.status));
+    const isInBusinessWindow = (row: any) => {
+      const createdAt = new Date(row.created_at).getTime();
+      return Number.isFinite(createdAt) && createdAt >= startObj.getTime() && createdAt <= endObj.getTime();
+    };
+    const dayRawOrders = combinedRawOrders.filter(isInBusinessWindow);
+    const cancelledRows = dayRawOrders.filter(o => ['rejected', 'archived'].includes(o.status));
 
     const consolidatedBills = consolidateOrders(completedRows);
 
@@ -200,6 +205,8 @@ export async function GET(req: Request) {
       const time = new Date(b.settled_at || b.created_at);
       return time >= startObj && time <= endObj;
     });
+    const dayBillOrderIds = new Set(dayBills.flatMap(b => b.order_ids.map(id => String(id))));
+    const dayCompletedRows = completedRows.filter(row => dayBillOrderIds.has(String(row.id)));
 
     let grossSales = 0;
     let netSales = 0;
@@ -243,18 +250,18 @@ export async function GET(req: Request) {
       count: rows.length,
       amount: rows.reduce((sum, row) => sum + rowAmount(row), 0),
     });
-    const complimentaryRows = completedRows.filter(row =>
+    const complimentaryRows = dayCompletedRows.filter(row =>
       hasMeta(row, 'COMPLIMENTARY') ||
       parseItems(row).some((i: any) => i?.id === 'SETTLEMENT_INFO' && i?.payment_method === 'COMPLIMENTARY'));
-    const salesReturnRows = combinedRawOrders.filter(row =>
+    const salesReturnRows = dayRawOrders.filter(row =>
       row.status === 'sales_return' || hasMeta(row, 'SALES_RETURN'));
-    const onlineRows = completedRows.filter(row =>
+    const onlineRows = dayCompletedRows.filter(row =>
       /^(swiggy|zomato)/i.test(String(row.table_number || '')) ||
       parseItems(row).some((i: any) =>
         i?.id === 'SETTLEMENT_INFO' && ['SWIGGY', 'ZOMATO'].includes(String(i.payment_method || '').toUpperCase())));
-    const advanceInvoiceRows = combinedRawOrders.filter(row =>
+    const advanceInvoiceRows = dayRawOrders.filter(row =>
       row.status === 'advance_invoice' || hasMeta(row, 'ADVANCE_INVOICE'));
-    const advanceMemoRows = combinedRawOrders.filter(row =>
+    const advanceMemoRows = dayRawOrders.filter(row =>
       row.status === 'advance_memo' || hasMeta(row, 'ADVANCE_MEMO'));
 
     const orderSummary = {
@@ -272,11 +279,44 @@ export async function GET(req: Request) {
       card: systemUpi,
       other: systemOther,
     };
+    const detailRows = (rows: any[]) => rows.map(row => {
+      const items = parseItems(row);
+      const settlement = items.find((item: any) => item?.id === 'SETTLEMENT_INFO');
+      return {
+        id: row.id,
+        order_number: row.order_number || row.id,
+        table_number: row.table_number || '',
+        created_at: row.created_at,
+        status: row.status,
+        total_amount: Number(row.total_amount || 0),
+        payment_method: settlement?.payment_method || '',
+      };
+    });
+    const orderDetails = {
+      success: dayBills.map(bill => ({
+        id: bill.id,
+        order_number: bill.order_ids.join(', '),
+        table_number: bill.table_number,
+        created_at: bill.settled_at || bill.created_at,
+        status: 'completed',
+        total_amount: bill.grand_total,
+        payment_method: bill.payment_method,
+      })),
+      cancelled: detailRows(cancelledRows),
+      complimentary: detailRows(complimentaryRows),
+      sales_return: detailRows(salesReturnRows),
+      online: detailRows(onlineRows),
+      advance_invoice: detailRows(advanceInvoiceRows),
+      advance_memo: detailRows(advanceMemoRows),
+    };
 
     // Check existing stored reports
     const allReports = await loadReports();
 
     const closedReport = allReports.find(r => r.date === dateParam) || null;
+    const previousReport = allReports
+      .filter(r => r.date < dateParam)
+      .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
 
     return NextResponse.json({
       success: true,
@@ -298,10 +338,12 @@ export async function GET(req: Request) {
         systemUpi,
         systemOther,
         orderSummary,
+        orderDetails,
         paymentDetails,
         defaultFloat: 0
       },
       closedReport,
+      previousReport,
       allReports
     });
   } catch (err: any) {

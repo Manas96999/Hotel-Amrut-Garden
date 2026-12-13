@@ -93,37 +93,7 @@ export default function SalesReport() {
   };
 
   const openDailyCollection = async () => {
-    setCollectionOpen(true);
-    setCollectionLoading(true);
-    try {
-      const res = await fetch('/api/admin/day-close', { cache: 'no-store' });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'Could not load daily collection');
-
-      setCollectionData(data);
-      const report = data.closedReport;
-      setManualEntryMode(report?.manual_entry === true);
-      setPreviousDayBalance(Number(report?.previous_day_balance ?? report?.opening_float ?? 0));
-      setCashExpense(Number(report?.cash_expense ?? report?.cash_drops ?? 0));
-      setCashWithdrawal(Number(report?.cash_withdrawal ?? 0));
-      setCashTopUp(Number(report?.cash_top_up ?? 0));
-      setCashSalesReturn(Number(report?.cash_sales_return ?? 0));
-      setPhysicalCash(Number(report?.physical_cash ?? 0));
-      setFinalCardTotal(Number(report?.final_card_total ?? data.liveStats?.systemUpi ?? 0));
-      setCollectionNotes(String(report?.notes || ""));
-      setManualGrossSales(Number(report?.gross_sales ?? data.liveStats?.grossSales ?? 0));
-      setManualNetSales(Number(report?.net_sales ?? data.liveStats?.netSales ?? 0));
-      setManualTax(Number(report?.total_tax ?? data.liveStats?.totalTax ?? 0));
-      setManualServiceCharge(Number(report?.service_charge ?? data.liveStats?.serviceCharge ?? 0));
-      setManualTotalBills(Number(report?.total_bills ?? data.liveStats?.totalBills ?? 0));
-      setManualCashSales(Number(report?.system_cash ?? data.liveStats?.systemCash ?? 0));
-      setManualUpiCard(Number(report?.system_upi ?? data.liveStats?.systemUpi ?? 0));
-      setManualOtherTender(Number(report?.system_other ?? data.liveStats?.systemOther ?? 0));
-    } catch (error: any) {
-      toast.error(error.message || 'Could not load daily collection');
-    } finally {
-      setCollectionLoading(false);
-    }
+    window.location.href = '/admin/daily-collection';
   };
 
   const formatBusinessWindow = () => {

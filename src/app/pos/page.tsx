@@ -167,6 +167,7 @@ export default function PetpoojaPOSPage() {
   }>({ isOpen: false, data: null });
   const [dueName, setDueName] = useState("");
   const [duePhone, setDuePhone] = useState("");
+  const [duePaidAmount, setDuePaidAmount] = useState("0");
 
   // Manager PIN Security Modal for Admin Back-Office
   const [isAdminPinModalOpen, setIsAdminPinModalOpen] = useState(false);
@@ -710,6 +711,11 @@ export default function PetpoojaPOSPage() {
       toast.error("Enter customer name and a valid 10-digit phone number");
       return;
     }
+    const paidAmount = Math.round(Number(duePaidAmount));
+    if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount >= dueModal.data.grandTotal) {
+      toast.error("Enter an amount below the bill total so a balance remains due");
+      return;
+    }
 
     try {
       const staffPin = typeof window !== 'undefined' ? (sessionStorage.getItem('wb_station_pin') || '1234') : '1234';
@@ -722,7 +728,11 @@ export default function PetpoojaPOSPage() {
         body: JSON.stringify({
           name: cleanName,
           phone: cleanPhone,
-          amount: dueModal.data.grandTotal,
+          paidAmount,
+          paymentMethod: dueModal.data.paymentMethod,
+          discount: dueModal.data.discount,
+          serviceChargeEnabled: dueModal.data.serviceChargeEnabled,
+          acCharge: dueModal.data.acCharge,
           table: dueModal.data.tableNumber,
           order_ids: dueModal.data.orderIds,
         }),
@@ -730,10 +740,11 @@ export default function PetpoojaPOSPage() {
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Could not record due');
 
-      toast.success(`Due recorded for ${cleanName}`);
+      toast.success(paidAmount > 0 ? `₹${paidAmount} received · ₹${data.balanceDue} due for ${cleanName}` : `₹${data.balanceDue} due recorded for ${cleanName}`);
       setDueModal({ isOpen: false, data: null });
       setDueName("");
       setDuePhone("");
+      setDuePaidAmount("0");
       setSelectedTable(null);
       setCart({});
       fetchOrders();
@@ -2401,14 +2412,23 @@ export default function PetpoojaPOSPage() {
 
                         <button
                           onClick={() => {
+                            if (cartItems.length > 0) {
+                              toast.error("Punch the new items before recording a due");
+                              return;
+                            }
                             setDueModal({
                               isOpen: true,
                               data: {
                                 tableNumber: activeGroup.table,
                                 orderIds: activeGroup.orders.map((o: any) => o.id),
                                 grandTotal,
+                                discount: calculatedDiscount,
+                                serviceChargeEnabled: applyServiceCharge,
+                                acCharge: applyAc,
+                                paymentMethod: 'CASH',
                               },
                             });
+                            setDuePaidAmount("0");
                           }}
                           className="py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase rounded-xl transition shadow-md flex items-center justify-center gap-1"
                         >
@@ -2862,6 +2882,21 @@ export default function PetpoojaPOSPage() {
                   placeholder="10-digit mobile number"
                   className="w-full border border-gray-300 rounded-xl p-2.5 text-sm"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Amount Received Now (₹)</label>
+                <input type="number" min="0" max={Math.max(0, dueModal.data.grandTotal - 1)} step="1"
+                  value={duePaidAmount} onChange={e => setDuePaidAmount(e.target.value)} inputMode="numeric"
+                  className="w-full border border-gray-300 rounded-xl p-2.5 text-sm" />
+                <p className="mt-1 text-xs font-bold text-amber-700">Balance due: ₹{Math.max(0, dueModal.data.grandTotal - (Number(duePaidAmount) || 0))}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Received By</label>
+                <select value={dueModal.data.paymentMethod}
+                  onChange={e => setDueModal(prev => ({ ...prev, data: { ...prev.data, paymentMethod: e.target.value } }))}
+                  className="w-full border border-gray-300 rounded-xl p-2.5 text-sm bg-white">
+                  <option value="CASH">Cash</option><option value="UPI">UPI</option>
+                </select>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button

@@ -694,7 +694,9 @@ export async function dispatchKitchenKotPrint(
 
 export async function printFinalCustomerBill(payload: FinalBillPayload): Promise<boolean> {
   const settings = loadPrinterSettings();
-  if (!settings.silentBridgeEnabled) return false;
+  // The raw ESC/POS path cannot embed the configured payment QR image. Let the POS
+  // browser receipt handle UPI and split bills so the saved QR is visible on paper.
+  if (!settings.silentBridgeEnabled || payload.paymentMethod === "UPI" || payload.paymentMethod === "SPLIT") return false;
 
   try {
     await printViaQZTray(settings.billingPrinter, buildFinalBillEscPosText(payload));
