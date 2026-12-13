@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { randomInt } from 'crypto';
 import { isStaffAuthorized } from '@/lib/staffAuth';
-import { isOwnerAuthorized } from '@/lib/ownerAuth';
+import { isOwnerAuthorized, isPosAuthorized } from '@/lib/ownerAuth';
 import { verifyTableToken, billSig } from '@/lib/security';
 import { depleteStockForOrderItems, mutateInventory } from '@/lib/inventoryStore';
 import { broadcastPing } from '@/lib/live';
@@ -45,7 +45,7 @@ async function getMenuItems(): Promise<any[]> {
 
 export async function POST(req: Request) {
   try {
-    const isStaff = (await isStaffAuthorized(req)) || (await isOwnerAuthorized(req));
+    const isStaff = (await isStaffAuthorized(req)) || (await isOwnerAuthorized(req)) || (await isPosAuthorized(req));
     const idempotencyKey = (req.headers.get('idempotency-key') || '').slice(0, 100) || null;
 
     // 1. IP Rate Limiting (skipped for authenticated staff)
@@ -262,7 +262,7 @@ const STAFF_MAX_LIMIT = 5000;
 
 export async function GET(req: Request) {
   try {
-    const isStaff = (await isStaffAuthorized(req)) || (await isOwnerAuthorized(req));
+    const isStaff = (await isStaffAuthorized(req)) || (await isOwnerAuthorized(req)) || (await isPosAuthorized(req));
     const url = new URL(req.url);
     const table = url.searchParams.get('table');
     const token = url.searchParams.get('token');

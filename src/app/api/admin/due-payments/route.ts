@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/serverSupabase';
 import { isStaffAuthorized } from '@/lib/staffAuth';
-import { isOwnerAuthorized } from '@/lib/ownerAuth';
+import { isOwnerAuthorized, isPosAuthorized } from '@/lib/ownerAuth';
 import { loadBilling } from '@/lib/billingServer';
 import { acAmount } from '@/lib/billing';
 
@@ -134,7 +134,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const authorized = (await isStaffAuthorized(req)) || (await isOwnerAuthorized(req));
+    const authorized = (await isStaffAuthorized(req)) || (await isOwnerAuthorized(req)) || (await isPosAuthorized(req));
     if (!authorized) return errorResponse(new Error('Staff authorization required'), 403);
 
     const body = await req.json().catch(() => ({}));
