@@ -218,13 +218,22 @@ export async function GET(req: Request) {
     let rawOrders: any[] = [];
     let ordersError: any = null;
     try {
-      rawOrders = await fetchAllRows(() => getSupabaseAdmin()
-        .from('orders')
-        .select('*')
-        .gte('created_at', fetchStart.toISOString())
-        .lte('created_at', endObj.toISOString())
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false }));
+      const sb = getSupabaseAdmin();
+      const [windowOrders, paidOrders] = await Promise.all([
+        fetchAllRows(() => sb.from('orders')
+          .select('*')
+          .gte('created_at', fetchStart.toISOString())
+          .lte('created_at', endObj.toISOString())
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })),
+        fetchAllRows(() => sb.from('orders')
+          .select('*')
+          .eq('status', 'paid')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })),
+      ]);
+      const orderIds = new Set(windowOrders.map((order: any) => String(order.id)));
+      rawOrders = [...windowOrders, ...paidOrders.filter((order: any) => !orderIds.has(String(order.id)))];
     } catch (e) { ordersError = e; }
 
     // Anything still open (unpaid tables, forgotten tickets) is NOT in these sales: warn so money isn't missed
@@ -241,7 +250,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, message: 'Could not load orders from the database. Try again.' }, { status: 503 });
     }
     const combinedRawOrders = [...(rawOrders || [])];
-    const completedRows = combinedRawOrders.filter(o => o.status === 'completed');
+    const completedRows = combinedRawOrders.filter(o => o.status === 'completed' || o.status === 'paid');
     const isInBusinessWindow = (row: any) => {
       const createdAt = new Date(row.created_at).getTime();
       return Number.isFinite(createdAt) && createdAt >= startObj.getTime() && createdAt <= endObj.getTime();
