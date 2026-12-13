@@ -5,6 +5,7 @@ export interface PrinterSettings {
   kitchenPrinter: string;
   billingPrinter: string;
   silentBridgeEnabled: boolean;
+  printKotAtBillingCounter: boolean;
 }
 
 export type PrintType = "kot" | "bill";
@@ -16,6 +17,7 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   kitchenPrinter: "Kitchen_Printer",
   billingPrinter: "Billing_Printer",
   silentBridgeEnabled: false,
+  printKotAtBillingCounter: true,
 };
 
 const STORAGE_KEY = "wb_printer_settings";
@@ -30,6 +32,8 @@ type KotPrintRecord = {
   state: "pending" | "printed" | "failed";
   updatedAt: number;
   retryAt?: number;
+  kitchenPrinted?: boolean;
+  billingPrinted?: boolean;
 };
 
 function readKotPrintTracker(): Record<string, KotPrintRecord> {
@@ -108,20 +112,46 @@ export function hasPosKotIntent(clientKey: unknown): boolean {
 }
 
 function claimKotPrint(orderId: string): boolean {
-  const record = readKotPrintTracker()[orderId];
+  const records = readKotPrintTracker();
+  const record = records[orderId];
   const now = Date.now();
   if (record?.state === "printed") return false;
   if (record?.state === "pending" && now - record.updatedAt < KOT_PRINT_PENDING_TTL_MS) return false;
   if (record?.state === "failed" && Number(record.retryAt || 0) > now) return false;
-  writeKotPrintRecord(orderId, { state: "pending", updatedAt: now });
+  writeKotPrintRecord(orderId, { ...record, state: "pending", updatedAt: now });
   return true;
 }
 
-function finishKotPrint(orderId: string, success: boolean): void {
+function markKotDestinationPrinted(orderId: string, destination: "kitchen" | "billing"): void {
+  const current = readKotPrintTracker()[orderId] || { state: "pending" as const, updatedAt: Date.now() };
+  const updated: KotPrintRecord = {
+    ...current,
+    state: "pending",
+    updatedAt: Date.now(),
+    ...(destination === "kitchen" ? { kitchenPrinted: true } : { billingPrinted: true }),
+  };
+  if (updated.kitchenPrinted && updated.billingPrinted) {
+    updated.state = "printed";
+    delete updated.retryAt;
+  }
+  writeKotPrintRecord(orderId, updated);
+}
+
+function markKotPrintFailed(orderId: string): void {
   const now = Date.now();
-  writeKotPrintRecord(orderId, success
-    ? { state: "printed", updatedAt: now }
-    : { state: "failed", updatedAt: now, retryAt: now + KOT_PRINT_RETRY_DELAY_MS });
+  const current = readKotPrintTracker()[orderId] || { updatedAt: now };
+  writeKotPrintRecord(orderId, {
+    ...current,
+    state: "failed",
+    updatedAt: now,
+    retryAt: now + KOT_PRINT_RETRY_DELAY_MS,
+  });
+}
+
+function completeKotPrint(orderId: string): void {
+  const now = Date.now();
+  const current = readKotPrintTracker()[orderId] || { updatedAt: now };
+  writeKotPrintRecord(orderId, { ...current, state: "printed", updatedAt: now, retryAt: undefined });
 }
 
 function getErrorMessage(err: unknown): string {
@@ -148,6 +178,7 @@ export function loadPrinterSettings(): PrinterSettings {
         String(parsed.billingPrinter || DEFAULT_PRINTER_SETTINGS.billingPrinter).trim() ||
         DEFAULT_PRINTER_SETTINGS.billingPrinter,
       silentBridgeEnabled: Boolean(parsed.silentBridgeEnabled),
+      printKotAtBillingCounter: parsed.printKotAtBillingCounter !== false,
     };
   } catch {
     return { ...DEFAULT_PRINTER_SETTINGS };
@@ -159,6 +190,7 @@ export function savePrinterSettings(settings: PrinterSettings): PrinterSettings 
     kitchenPrinter: settings.kitchenPrinter.trim() || DEFAULT_PRINTER_SETTINGS.kitchenPrinter,
     billingPrinter: settings.billingPrinter.trim() || DEFAULT_PRINTER_SETTINGS.billingPrinter,
     silentBridgeEnabled: Boolean(settings.silentBridgeEnabled),
+    printKotAtBillingCounter: settings.printKotAtBillingCounter !== false,
   };
   if (typeof window !== "undefined") {
     try {
@@ -274,10 +306,19 @@ export async function detectQzPrinters(): Promise<string[]> {
   }
 }
 
-export async function printViaQZTray(type: PrintType, printData: QzPrintData): Promise<void> {
+export async function printViaQZTray(
+  type: PrintType,
+  printData: QzPrintData,
+  destination?: "kitchen" | "billing",
+): Promise<void> {
   const settings = loadPrinterSettings();
-  const resolvedPrinterName =
-    type === "kot" ? settings.kitchenPrinter : settings.billingPrinter;
+  const resolvedDestination = destination || (type === "kot" ? "kitchen" : "billing");
+  if (type === "bill" && resolvedDestination !== "billing") {
+    throw new Error("Final bills can only be routed to the Billing Printer");
+  }
+  const resolvedPrinterName = resolvedDestination === "kitchen"
+    ? settings.kitchenPrinter
+    : settings.billingPrinter;
 
   try {
     const qz = await getQzTray();
@@ -286,7 +327,7 @@ export async function printViaQZTray(type: PrintType, printData: QzPrintData): P
     }
 
     // Resolve from the complete printer list and require an exact match. Never let a
-    // missing billing target silently resolve to the kitchen printer (or vice versa).
+    // missing target silently resolve to the other station's printer.
     const availablePrinters = await qz.printers.find();
     const printerList = Array.isArray(availablePrinters)
       ? availablePrinters.map((printer: unknown) => String(printer))
@@ -786,9 +827,7 @@ export function showManualReprintToast(
   );
 }
 
-/**
- * Dispatches a KOT strictly to the configured Kitchen Printer.
- */
+/** Dispatches one deduplicated KOT to the Kitchen Printer and optional Billing copy. */
 export async function dispatchKitchenKotPrint(
   payload: KotPayload,
   type: "kot",
@@ -796,40 +835,68 @@ export async function dispatchKitchenKotPrint(
 ): Promise<{ kitchenOk: boolean; duplicate?: boolean }> {
   const settings = loadPrinterSettings();
   const kitchenHtml = buildKitchenKotHtml(payload);
+  const billingHtml = buildBillingKotHtml(payload);
   const printId = String(orderId);
+  const samePhysicalPrinter = settings.kitchenPrinter.trim().toLowerCase() === settings.billingPrinter.trim().toLowerCase();
+  const billingCopyRequired = settings.printKotAtBillingCounter && !samePhysicalPrinter;
 
   if (!claimKotPrint(printId)) {
     return { kitchenOk: true, duplicate: true };
   }
 
-  if (settings.silentBridgeEnabled) {
-    try {
-      await printViaQZTray(type, buildKitchenEscPosText(payload));
-      finishKotPrint(printId, true);
-      toast.success(`Sent silently via QZ Tray to ${settings.kitchenPrinter}`, {
+  const previous = readKotPrintTracker()[printId];
+  let kitchenOk = Boolean(previous?.kitchenPrinted);
+  let billingOk = Boolean(previous?.billingPrinted) || !billingCopyRequired;
+  let currentDestination: "kitchen" | "billing" = kitchenOk ? "billing" : "kitchen";
+
+  try {
+    if (!kitchenOk) {
+      currentDestination = "kitchen";
+      if (settings.silentBridgeEnabled) {
+        await printViaQZTray(type, buildKitchenEscPosText(payload), "kitchen");
+      } else if (!openBrowserPrintWindow(kitchenHtml)) {
+        throw new Error("Please allow popups to print Kitchen KOT");
+      }
+      markKotDestinationPrinted(printId, "kitchen");
+      kitchenOk = true;
+    }
+
+    if (billingCopyRequired && !billingOk) {
+      currentDestination = "billing";
+      if (settings.silentBridgeEnabled) {
+        await printViaQZTray(type, buildBillingEscPosText(payload), "billing");
+      } else if (!openBrowserPrintWindow(billingHtml)) {
+        throw new Error("Please allow popups to print Billing Counter KOT");
+      }
+      markKotDestinationPrinted(printId, "billing");
+      billingOk = true;
+    } else if (!billingOk) {
+      // Same physical printer or the optional counter copy is disabled.
+      markKotDestinationPrinted(printId, "billing");
+      billingOk = true;
+    }
+
+    if (kitchenOk && billingOk) {
+      completeKotPrint(printId);
+      const targets = billingCopyRequired
+        ? `${settings.kitchenPrinter} and ${settings.billingPrinter}`
+        : settings.kitchenPrinter;
+      toast.success(`KOT copies sent via ${settings.silentBridgeEnabled ? "QZ Tray" : "browser printing"} to ${targets}`, {
         icon: "🖨️",
         duration: 2500,
       });
-      return { kitchenOk: true };
-    } catch (err) {
-      finishKotPrint(printId, false);
-      console.error("Kitchen KOT printing failed:", err);
-      const errorMessage = getErrorMessage(err);
-      toast.error(
-        `Kitchen KOT was not sent to another printer. Check Kitchen Printer "${settings.kitchenPrinter}": ${errorMessage}`,
-        { duration: 6000 },
-      );
-      return { kitchenOk: false };
     }
+    return { kitchenOk };
+  } catch (err) {
+    markKotPrintFailed(printId);
+    console.error(`KOT ${currentDestination} copy printing failed:`, err);
+    const printerName = currentDestination === "kitchen" ? settings.kitchenPrinter : settings.billingPrinter;
+    toast.error(
+      `KOT ${currentDestination === "kitchen" ? "Kitchen" : "Billing Counter"} copy failed. Check printer "${printerName}": ${getErrorMessage(err)}`,
+      { duration: 6000 },
+    );
+    return { kitchenOk: currentDestination === "billing" && kitchenOk };
   }
-
-  const kitchenOk = openBrowserPrintWindow(kitchenHtml);
-  finishKotPrint(printId, kitchenOk);
-  if (!kitchenOk) {
-    toast.error("Please allow popups to print Kitchen KOT");
-  }
-
-  return { kitchenOk };
 }
 
 export async function printFinalCustomerBill(
