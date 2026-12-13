@@ -995,6 +995,7 @@ export default function PetpoojaPOSPage() {
           <style>
             @page { margin: 0; size: 80mm auto; }
             * { box-sizing: border-box; }
+            html, body { width: 100%; max-width: 100%; overflow-x: hidden; background: #fff; }
             @media print {
               .no-print { display: none !important; }
             }
@@ -1002,11 +1003,12 @@ export default function PetpoojaPOSPage() {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, monospace;
               color: #000;
               width: 76mm;
-              max-width: 320px;
+              max-width: 100%;
               margin: 0 auto;
-              padding: 12px 8px;
+              padding: 3mm 2.5mm;
               font-size: 12px;
               line-height: 1.35;
+              overflow: hidden;
             }
             .text-center { text-align: center; }
             .text-right { text-align: right; }
@@ -1017,23 +1019,20 @@ export default function PetpoojaPOSPage() {
             .header-sub { font-size: 10.5px; color: #333; margin: 1.5px 0; line-height: 1.25; }
             .meta-grid { width: 100%; font-size: 11px; margin: 4px 0; }
             .meta-grid td { padding: 1.5px 0; }
-            .items-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin: 3px 0; }
+            .items-table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 10.5px; margin: 3px 0; }
             .items-table th { font-size: 10.5px; font-weight: bold; text-transform: uppercase; padding: 4px 0; border-top: 1px dashed #222; border-bottom: 1px dashed #222; }
-            .calc-row { display: flex; justify-content: space-between; font-size: 11.5px; padding: 1.5px 0; }
-            .total-row { display: flex; justify-content: space-between; font-size: 15px; font-weight: 900; padding: 3px 0; }
+            .items-table th, .items-table td { overflow-wrap: anywhere; }
+            .items-table th:not(:first-child), .items-table td:not(:first-child) { white-space: nowrap; }
+            .calc-row, .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 2mm; width: 100%; padding: 1.5px 0; }
+            .calc-row { font-size: 11px; }
+            .calc-row > :last-child, .total-row > :last-child { text-align: right; white-space: nowrap; }
+            .calc-row > :first-child, .total-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+            .total-row { font-size: 14px; font-weight: 900; padding: 3px 0; }
             .footer-text { font-size: 11.5px; font-weight: bold; margin: 6px 0 2px 0; }
             .qr-box { text-align: center; margin: 8px 0; padding: 6px; border: 1px dashed #999; border-radius: 6px; }
           </style>
         </head>
         <body>
-          <div class="no-print" style="position: sticky; top: 0; background: #1E1B16; padding: 10px 8px; margin: -12px -8px 12px -8px; display: flex; gap: 8px; justify-content: space-between; align-items: center; z-index: 9999; border-bottom: 2px solid #A18D6D; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
-            <button onclick="handleBackOrClose()" style="background: #ef4444; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-              ⬅ Back to POS
-            </button>
-            <button onclick="window.print()" style="background: #16a34a; color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-              🖨️ Print Receipt (80mm)
-            </button>
-          </div>
           <div class="text-center">
             <div class="header-title">Hotel White Bliss</div>
             <div class="header-sub">Dnyaneshwar Nagar, Pathardi Phata, Nashik 422009</div>
@@ -1094,25 +1093,6 @@ export default function PetpoojaPOSPage() {
             <div style="font-size: 9.5px; color: #666;">powered by Bliss POS (Petpooja Edition)</div>
           </div>
           <script>
-            function handleBackOrClose() {
-              try {
-                if (window.opener && !window.opener.closed) {
-                  window.close();
-                  return;
-                }
-              } catch(e) {}
-              try {
-                window.close();
-              } catch(e) {}
-              setTimeout(function() {
-                if (window.history.length > 1) {
-                  window.history.back();
-                } else {
-                  window.location.href = '/pos';
-                }
-              }, 100);
-            }
-
             window.onload = function() {
               window.focus();
               setTimeout(function() { 

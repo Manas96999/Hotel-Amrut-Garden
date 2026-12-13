@@ -658,22 +658,22 @@ function buildFinalBillEscPosText(payload: FinalBillPayload): string {
     `BILL #${payload.invoiceNumber}`,
     `${tableLabel} | ${timeStr}`,
     "------------------------------------------",
-    "ITEM                 QTY  RATE     AMOUNT",
+    "ITEM             QTY   RATE      AMT",
     ...payload.items.map((item) => {
       const qty = Number(item.qty) || 0;
       const rate = Number(item.price) || 0;
       const amount = qty * rate;
-      return `${item.name.slice(0, 20).padEnd(20)} ${String(qty).padStart(3)} ${rate.toFixed(2).padStart(8)} ${amount.toFixed(2).padStart(9)}`;
+      return `${item.name.slice(0, 14).padEnd(14)} ${String(qty).padStart(3)} ${rate.toFixed(2).padStart(7)} ${amount.toFixed(2).padStart(9)}`;
     }),
     "------------------------------------------",
-    `SUBTOTAL:                         Rs.${payload.subtotal.toFixed(2)}`,
-    ...(discount > 0 ? [`DISCOUNT:                         -Rs.${discount.toFixed(2)}`] : []),
-    ...(tax > 0 ? [`GST/TAX:                           Rs.${tax.toFixed(2)}`] : []),
+    `SUBTOTAL:${`Rs.${payload.subtotal.toFixed(2)}`.padStart(29)}`,
+    ...(discount > 0 ? [`DISCOUNT:${`-Rs.${discount.toFixed(2)}`.padStart(29)}`] : []),
+    ...(tax > 0 ? [`GST/TAX:${`Rs.${tax.toFixed(2)}`.padStart(31)}`] : []),
     ...(serviceCharge > 0
-      ? [`SERVICE CHARGE:                   Rs.${serviceCharge.toFixed(2)}`]
+      ? [`SERVICE CHARGE:${`Rs.${serviceCharge.toFixed(2)}`.padStart(24)}`]
       : []),
     "------------------------------------------",
-    `GRAND TOTAL:                      Rs.${payload.grandTotal.toFixed(2)}`,
+    `GRAND TOTAL:${`Rs.${payload.grandTotal.toFixed(2)}`.padStart(26)}`,
     ...(payload.paymentMethod ? [`PAYMENT: ${payload.paymentMethod}`] : []),
     "------------------------------------------",
     "       Thank you! Please visit again!",
@@ -698,17 +698,17 @@ export function buildFinalBillHtml(payload: FinalBillPayload): string {
     .join("");
 
   return `<!DOCTYPE html><html><head><title>Customer Bill ${escapeHtml(payload.invoiceNumber)}</title><style>
-    @page { margin:0; size:80mm auto } body{font-family:monospace;width:72mm;margin:0 auto;padding:10px;font-size:12px;color:#000}
+    @page { margin:0; size:80mm auto } *{box-sizing:border-box} html,body{width:100%;max-width:100%;overflow-x:hidden;background:#fff} body{font-family:monospace;width:76mm;max-width:100%;margin:0 auto;padding:3mm 2.5mm;font-size:11px;color:#000;overflow:hidden}
     .center{text-align:center}.bold{font-weight:bold}.divider{border-top:1px dashed #000;margin:8px 0}
-    table{width:100%;border-collapse:collapse} th,td{padding:3px 0} th{border-top:1px dashed #000;border-bottom:1px dashed #000}
-    .row{display:flex;justify-content:space-between;margin:3px 0}.total{font-size:16px;font-weight:bold}
+    table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px} th,td{padding:3px 0;overflow-wrap:anywhere} th:not(:first-child),td:not(:first-child){white-space:nowrap;text-align:right} th{border-top:1px dashed #000;border-bottom:1px dashed #000}
+    .row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:2mm;width:100%;margin:3px 0}.row span:first-child{min-width:0;overflow-wrap:anywhere}.row span:last-child{text-align:right;white-space:nowrap}.total{font-size:14px;font-weight:bold}
   </style></head><body>
     <div class="center bold" style="font-size:18px">HOTEL WHITE BLISS</div>
     <div class="divider"></div>
     <div class="center bold">CUSTOMER BILL</div>
     <div class="row"><span>Bill #${escapeHtml(payload.invoiceNumber)}</span><span>${escapeHtml(tableLabel)}</span></div>
     <div class="row"><span>Timestamp</span><span>${escapeHtml(timeStr)}</span></div><div class="divider"></div>
-    <table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>
+    <table><colgroup><col style="width:45%"><col style="width:12%"><col style="width:18%"><col style="width:25%"></colgroup><thead><tr><th style="text-align:left">Item</th><th>Qty</th><th>Rate</th><th>Amt</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="divider"></div>
     <div class="row"><span>Subtotal</span><span>₹${payload.subtotal.toFixed(2)}</span></div>
     ${discount > 0 ? `<div class="row"><span>Discount</span><span>-₹${discount.toFixed(2)}</span></div>` : ""}
