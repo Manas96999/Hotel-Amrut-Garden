@@ -1003,7 +1003,7 @@ export default function PetpoojaPOSPage() {
     `).join('');
 
     const netFood = Math.max(0, subTot - discAmt);
-    const acAmt = Math.max(0, Math.round(gTotal - netFood - gst - scAmt));
+    const acAmt = Math.max(0, Math.round(gTotal - netFood - gstAmt - scAmt));
     const cgst = ((netFood + acAmt) * 0.025).toFixed(2);
     const sgst = ((netFood + acAmt) * 0.025).toFixed(2);
     const exactTax = Number(cgst) + Number(sgst);
@@ -1012,7 +1012,6 @@ export default function PetpoojaPOSPage() {
     const paidLabel = (payMethod === 'SPLIT' && splitDetails)
       ? `PAID • SPLIT (Cash ₹${splitDetails.cash} + UPI ₹${splitDetails.upi})`
       : payMethod ? `PAID • ${payMethod}` : '';
-    const upiPayAmt = (payMethod === 'SPLIT' && splitDetails) ? splitDetails.upi : gTotal;
 
     const invoiceHtml = `
       <!DOCTYPE html>
@@ -1056,7 +1055,6 @@ export default function PetpoojaPOSPage() {
             .calc-row > :first-child, .total-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
             .total-row { font-size: 14px; font-weight: 900; padding: 3px 0; }
             .footer-text { font-size: 11.5px; font-weight: bold; margin: 6px 0 2px 0; }
-            .qr-box { text-align: center; margin: 8px 0; padding: 6px; border: 1px dashed #999; border-radius: 6px; }
           </style>
         </head>
         <body>
@@ -1102,19 +1100,6 @@ export default function PetpoojaPOSPage() {
           <div class="text-center" style="font-size: 9.5px; color: #666; margin-bottom: 4px;">
             Taxes as applicable
           </div>
-          ${(payMethod !== 'CASH' && upiPayAmt > 0) ? `
-          <div class="qr-box">
-            <div style="font-size: 10px; font-weight: bold; margin-bottom: 4px;">${payMethod === 'SPLIT' ? 'SCAN TO PAY UPI BALANCE' : 'SCAN TO PAY VIA UPI'}</div>
-            <img 
-              id="qrImg"
-              src="${payQrImage(pay, upiPayAmt, `${invoiceNo} ${location}`, 130)}" 
-              width="130" height="130" style="margin: 0 auto; display: block;" alt="UPI QR"
-            />
-            <div style="font-size: 11px; font-weight: bold; margin-top: 4px;">Exact Amount: ₹${upiPayAmt}</div>
-            <div style="font-size: 9px; color: #666;">Google Pay • PhonePe • Paytm • BHIM</div>
-          </div>
-          <div class="divider"></div>
-          ` : ''}
           <div class="text-center">
             <div class="footer-text">Thank you! Please visit again!</div>
             <div style="font-size: 9.5px; color: #666;">powered by Bliss POS (Petpooja Edition)</div>
