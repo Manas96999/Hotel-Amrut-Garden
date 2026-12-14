@@ -1679,6 +1679,7 @@ export default function PetpoojaPOSPage() {
                       setSelectedTable(t.tableNumber);
                       setMobilePunchView(isFree ? 'menu' : 'cart');
                       setCart({});
+                      setSearchQuery("");
                       setCookingNotes("");
                       setDiscountPercent(0);
                       setCustomDiscountAmt(0);
