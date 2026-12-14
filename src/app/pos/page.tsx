@@ -2024,7 +2024,7 @@ export default function PetpoojaPOSPage() {
                 <div className="flex-1 p-2.5 sm:p-3.5 pb-24 lg:pb-3.5 overflow-y-auto">
                   <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-2.5">
                     {filteredMenuItems.map(item => {
-                      const inCartQty = Object.values(cart).filter(entry => String(entry.item.id) === String(item.id)).reduce((sum, entry) => sum + entry.qty, 0);
+                      const inCartQty = cart[item._cartKey || String(item.id)]?.qty || 0;
                       const nameChoices = getMenuNameChoices(item.name);
 
                       return (
