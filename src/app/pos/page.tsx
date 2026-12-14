@@ -1720,9 +1720,6 @@ export default function PetpoojaPOSPage() {
                           <span className="text-sm sm:text-base font-black text-gray-900 font-mono leading-tight">
                             {formatPosTableLabel(t.tableNumber, t.sectionName)}
                           </span>
-                          <span className="text-[8px] sm:text-[9px] text-gray-700 font-bold">
-                            [{t.sectionName}]
-                          </span>
                         </div>
                         {isFree && (
                           <div className="flex items-center gap-1 mt-0.5">
