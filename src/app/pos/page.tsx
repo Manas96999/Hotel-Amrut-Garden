@@ -2126,7 +2126,7 @@ export default function PetpoojaPOSPage() {
                       <button
                         onClick={() => {
                           printOfficialInvoice(
-                            activeGroup.table,
+                            activeGroup?.table,
                             activeGroup.orders,
                             activeGroup.total,
                             calculatedDiscount,
@@ -2532,7 +2532,7 @@ export default function PetpoojaPOSPage() {
                             setWaModal({
                               isOpen: true,
                               data: {
-                                tableNumber: activeGroup.table,
+                                tableNumber: activeGroup?.table,
                                 groupOrders: activeGroup.orders,
                                 subtotal: combinedSubtotal,
                                 discount: calculatedDiscount,
@@ -2554,7 +2554,7 @@ export default function PetpoojaPOSPage() {
                             setWaModal({
                               isOpen: true,
                               data: {
-                                tableNumber: activeGroup.table,
+                                tableNumber: activeGroup?.table,
                                 groupOrders: activeGroup.orders,
                                 subtotal: combinedSubtotal,
                                 discount: calculatedDiscount,
@@ -2577,7 +2577,7 @@ export default function PetpoojaPOSPage() {
                             setWaModal({
                               isOpen: true,
                               data: {
-                                tableNumber: activeGroup.table,
+                                tableNumber: activeGroup?.table,
                                 groupOrders: activeGroup.orders,
                                 subtotal: combinedSubtotal,
                                 discount: calculatedDiscount,
@@ -2603,7 +2603,7 @@ export default function PetpoojaPOSPage() {
                             setDueModal({
                               isOpen: true,
                               data: {
-                                tableNumber: activeGroup.table,
+                                tableNumber: activeGroup?.table,
                                 orderIds: activeGroup.orders.map((o: any) => o.id),
                                 grandTotal,
                                 discount: calculatedDiscount,
@@ -2624,7 +2624,7 @@ export default function PetpoojaPOSPage() {
                       {activeGroup?.table?.toLowerCase().includes('swiggy') && (
                         <button
                           onClick={() => markPaid(
-                            activeGroup.table, 
+                            activeGroup?.table, 
                             activeGroup.orders.map((o: any) => o.id), 
                             'SWIGGY',
                             undefined,
@@ -2639,7 +2639,7 @@ export default function PetpoojaPOSPage() {
                       {activeGroup?.table?.toLowerCase().includes('zomato') && (
                         <button
                           onClick={() => markPaid(
-                            activeGroup.table, 
+                            activeGroup?.table, 
                             activeGroup.orders.map((o: any) => o.id), 
                             'ZOMATO',
                             undefined,
