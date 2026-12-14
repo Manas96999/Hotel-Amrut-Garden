@@ -420,9 +420,7 @@ export default function PetpoojaPOSPage() {
           const seen = new Set<string>();
           const deduped = json.orders.filter((o: any) => {
             const ts = String(o.updated_at || o.created_at || "").slice(0, 16);
-            const key = o.invoice_number
-              ? `inv:${o.invoice_number}`
-              : `${o.table_number}::${ts}::${o.total_amount}`;
+            const key = `${o.table_number}::${ts}::${o.total_amount}`;
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
