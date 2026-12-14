@@ -57,6 +57,21 @@ export default function MenuBuilder() {
 
   const fetchMenu = async () => {
     setLoading(true);
+    const sc1 = String(formData.short_code || "").trim().toUpperCase();
+    const sc2 = String(formData.short_code_2 || "").trim().toUpperCase();
+    for (const code of [sc1, sc2].filter(Boolean)) {
+      const conflict = items.find(
+        (it: any) =>
+          String(it.id) !== String(editingId) &&
+          (String(it.short_code || "").trim().toUpperCase() === code ||
+            String(it.short_code_2 || "").trim().toUpperCase() === code)
+      );
+      if (conflict) {
+        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        return;
+      }
+    }
+
     try {
       const res = await fetch("/api/admin/menu", { cache: "no-store" });
       const json = await res.json();
@@ -79,6 +94,21 @@ export default function MenuBuilder() {
     const file = e.target.files[0];
     
     setUploading(true);
+    const sc1 = String(formData.short_code || "").trim().toUpperCase();
+    const sc2 = String(formData.short_code_2 || "").trim().toUpperCase();
+    for (const code of [sc1, sc2].filter(Boolean)) {
+      const conflict = items.find(
+        (it: any) =>
+          String(it.id) !== String(editingId) &&
+          (String(it.short_code || "").trim().toUpperCase() === code ||
+            String(it.short_code_2 || "").trim().toUpperCase() === code)
+      );
+      if (conflict) {
+        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        return;
+      }
+    }
+
     try {
       const fd = new FormData();
       fd.append('file', file);
@@ -119,6 +149,21 @@ export default function MenuBuilder() {
             ? false
             : formData.is_veg ?? inferIsVeg(String(formData.name || ''), String(finalSection || '')),
     };
+
+    const sc1 = String(formData.short_code || "").trim().toUpperCase();
+    const sc2 = String(formData.short_code_2 || "").trim().toUpperCase();
+    for (const code of [sc1, sc2].filter(Boolean)) {
+      const conflict = items.find(
+        (it: any) =>
+          String(it.id) !== String(editingId) &&
+          (String(it.short_code || "").trim().toUpperCase() === code ||
+            String(it.short_code_2 || "").trim().toUpperCase() === code)
+      );
+      if (conflict) {
+        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        return;
+      }
+    }
 
     try {
       if (editingId === "new") {
@@ -174,6 +219,21 @@ export default function MenuBuilder() {
     const newStatus = !item.is_available;
     // Optimistic update
     setItems(prev => prev.map(i => i.id === item.id ? { ...i, is_available: newStatus } : i));
+
+    const sc1 = String(formData.short_code || "").trim().toUpperCase();
+    const sc2 = String(formData.short_code_2 || "").trim().toUpperCase();
+    for (const code of [sc1, sc2].filter(Boolean)) {
+      const conflict = items.find(
+        (it: any) =>
+          String(it.id) !== String(editingId) &&
+          (String(it.short_code || "").trim().toUpperCase() === code ||
+            String(it.short_code_2 || "").trim().toUpperCase() === code)
+      );
+      if (conflict) {
+        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        return;
+      }
+    }
 
     try {
       const res = await fetch("/api/admin/menu", {
