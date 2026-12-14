@@ -2281,7 +2281,7 @@ export default function PetpoojaPOSPage() {
 
                       <div className="space-y-1 max-h-40 overflow-y-auto bg-blue-50/40 p-2 rounded-xl">
                         {(() => {
-                          const merged = new Map<string, { name: string; price: number; qty: number; lastOrdId: number; lastOrdStatus: string; lastItemId: string; lastItemQty: number }>();
+                          const merged = new Map<string, { name: string; price: number; qty: number; note?: string; lastOrdId: number; lastOrdStatus: string; lastItemId: string; lastItemQty: number }>();
                           for (const ord of activeGroup.orders) {
                             let items: any[] = [];
                             try { items = typeof ord.items === "string" ? JSON.parse(ord.items) : ord.items; } catch {}
@@ -2291,10 +2291,12 @@ export default function PetpoojaPOSPage() {
                               const name = String(it.name || "Item");
                               const price = Number(it.price || 0);
                               const qty = Number(it.qty || 1);
+                              const note = it.note ? String(it.note) : "";
                               const key = `${name}::${price}`;
                               const existing = merged.get(key);
                               if (existing) {
                                 existing.qty += qty;
+                                if (note) existing.note = existing.note ? `${existing.note}, ${note}` : note;
                                 existing.lastOrdId = ord.id;
                                 existing.lastOrdStatus = ord.status;
                                 existing.lastItemId = String(it.id);
@@ -2304,6 +2306,7 @@ export default function PetpoojaPOSPage() {
                                   name,
                                   price,
                                   qty,
+                                  note,
                                   lastOrdId: ord.id,
                                   lastOrdStatus: ord.status,
                                   lastItemId: String(it.id),
@@ -2314,7 +2317,10 @@ export default function PetpoojaPOSPage() {
                           }
                           return Array.from(merged.values()).map((it, idx) => (
                             <div key={idx} className="flex justify-between items-center text-gray-800 text-[11px] py-0.5">
-                              <span>{it.qty}x {it.name}</span>
+                              <span>
+                                {it.qty}x {it.name}
+                                {it.note && <span className="ml-1.5 text-[10px] text-amber-700 font-bold">({it.note})</span>}
+                              </span>
                               <span className="flex items-center gap-2">
                                 <span className="font-mono font-bold">₹{it.price * it.qty}</span>
                                 <span className="flex items-center gap-1 shrink-0">
