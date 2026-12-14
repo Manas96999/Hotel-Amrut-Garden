@@ -1808,20 +1808,51 @@ export default function PetpoojaPOSPage() {
                           >
                             <Eye size={14} />
                           </span>
-                          <span
-                            role="button"
-                            title="Print Bill"
-                            onClick={() => {
-                              const grp = tableGroups[t.tableNumber];
-                              if (!grp) return;
-                              const ac = billing.acEnabled ? acAmount(grp.total, billing) : 0;
-                              const tax = Math.round((grp.total + ac) * 0.05);
-                              printOfficialInvoice(grp.table, grp.orders, grp.total, 0, tax, 0, grp.total + ac + tax);
-                            }}
-                            className="p-1.5 rounded bg-gray-900 hover:bg-black text-white cursor-pointer"
-                          >
-                            <Printer size={14} />
-                          </span>
+                          {isBilling ? (
+                            <span
+                              role="button"
+                              title="Settle & Clear Table"
+                              onClick={() => {
+                                const grp = tableGroups[t.tableNumber];
+                                if (!grp) return;
+                                const ac = billing.acEnabled ? acAmount(grp.total, billing) : 0;
+                                const tax = Math.round((grp.total + ac) * 0.05);
+                                const gTot = grp.total + ac + tax;
+                                setCashTendered(gTot);
+                                setWaModal({
+                                  isOpen: true,
+                                  paymentMethod: "CASH",
+                                  data: {
+                                    tableNumber: grp.table,
+                                    groupOrders: grp.orders,
+                                    grandTotal: gTot,
+                                    subtotal: grp.total,
+                                    discount: 0,
+                                    gst: tax,
+                                    serviceCharge: 0,
+                                  },
+                                });
+                              }}
+                              className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] cursor-pointer"
+                            >
+                              Settle
+                            </span>
+                          ) : (
+                            <span
+                              role="button"
+                              title="Print Bill"
+                              onClick={() => {
+                                const grp = tableGroups[t.tableNumber];
+                                if (!grp) return;
+                                const ac = billing.acEnabled ? acAmount(grp.total, billing) : 0;
+                                const tax = Math.round((grp.total + ac) * 0.05);
+                                printOfficialInvoice(grp.table, grp.orders, grp.total, 0, tax, 0, grp.total + ac + tax);
+                              }}
+                              className="p-1.5 rounded bg-gray-900 hover:bg-black text-white cursor-pointer"
+                            >
+                              <Printer size={14} />
+                            </span>
+                          )}
                         </div>
                       </div>
                     )}
