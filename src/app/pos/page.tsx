@@ -3139,7 +3139,7 @@ export default function PetpoojaPOSPage() {
                                 {fin.payMode}
                               </span>
                             </td>
-                            <td className="p-2.5 text-right">
+                            <td className="p-2.5 text-right space-x-1.5">
                               <button
                                 onClick={() => {
                                   printOfficialInvoice(
@@ -3156,6 +3156,30 @@ export default function PetpoojaPOSPage() {
                                 className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-lg text-[10px] inline-flex items-center gap-1 shadow-2xs"
                               >
                                 <Printer size={12} /> Reprint
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    const res = await fetch("/api/orders/update", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ orderIds: [ord.id], status: "archived" }),
+                                    });
+                                    const j = await res.json();
+                                    if (!res.ok || !j.success) {
+                                      toast.error(j.message || "Failed to delete bill");
+                                      return;
+                                    }
+                                    setSettledOrders(prev => prev.filter(o => o.id !== ord.id));
+                                    fetchSettledOrders();
+                                    toast.success("Bill deleted from register & totals");
+                                  } catch {
+                                    toast.error("Failed to delete bill");
+                                  }
+                                }}
+                                className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 font-bold rounded-lg text-[10px] inline-flex items-center gap-1 shadow-2xs"
+                              >
+                                Delete
                               </button>
                             </td>
                           </tr>
