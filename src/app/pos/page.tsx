@@ -711,7 +711,7 @@ export default function PetpoojaPOSPage() {
   };
 
   // 1. PUNCH KOT (Saves to Kitchen via secure backend API & alerts speech engine)
-  const handlePunchKOT = async () => {
+  const handlePunchKOT = async (skipPrint: boolean | any = false) => {
     if (!selectedTable) return;
     if (cartItems.length === 0) return toast.error("Please add at least 1 dish to punch KOT");
     if (isPunching) return;
@@ -1276,6 +1276,13 @@ export default function PetpoojaPOSPage() {
         e.preventDefault();
         if (cartItemCount > 0 && !isPunching) {
           handlePunchKOT();
+        }
+        return;
+      }
+      if (e.key === "F3") {
+        e.preventDefault();
+        if (cartItemCount > 0 && !isPunching) {
+          handlePunchKOT(true);
         }
         return;
       }
@@ -2506,6 +2513,14 @@ export default function PetpoojaPOSPage() {
                       >
                         <Send size={15} />
                         <span>{isPunching ? "Punching..." : "🔥 KOT & Print Slip"}</span>
+                      </button>
+                      <button
+                        onClick={() => handlePunchKOT(true)}
+                        disabled={isPunching}
+                        title="Save KOT without printing slip (Shortcut: F3)"
+                        className="py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase tracking-wider rounded-xl transition shadow-md flex items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-50 shrink-0"
+                      >
+                        <span>KOT Only (F3)</span>
                       </button>
                     </div>
                   )}
