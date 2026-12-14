@@ -431,6 +431,18 @@ export default function PetpoojaPOSPage() {
     } catch {}
   };
 
+  const expandMenuChoices = (list: any[]) =>
+    list.flatMap((it) => {
+      const choices = getMenuNameChoices(it.name);
+      if (!choices.length) return [it];
+      return choices.map((c) => ({
+        ...it,
+        name: c,
+        short_code: generateShortCode(c),
+        _cartKey: `${it.id}::${c}`,
+      }));
+    });
+
   const fetchMenu = async () => {
     try {
       const res = await fetch("/api/menu");
@@ -447,7 +459,7 @@ export default function PetpoojaPOSPage() {
             short_code_2: d.short_code_2,
             ignore_discount: d.ignore_discount === true,
           }));
-          setMenuItems(formatted);
+          setMenuItems(expandMenuChoices(formatted));
           return;
         }
       }
