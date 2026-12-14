@@ -2379,6 +2379,17 @@ export default function PetpoojaPOSPage() {
                                   className="w-14 px-1 py-0.5 bg-gray-50 border border-gray-200 rounded text-[10px] font-mono font-bold text-gray-800 focus:outline-none focus:ring-1 focus:ring-gray-400"
                                 />
                                 <span>each</span>
+                                <input
+                                  type="text"
+                                  placeholder="Note..."
+                                  value={c.item.note || ""}
+                                  onChange={e => {
+                                    const note = e.target.value;
+                                    const key = c.item._cartKey || String(c.item.id);
+                                    setCart(prev => prev[key] ? { ...prev, [key]: { ...prev[key], item: { ...prev[key].item, note } } } : prev);
+                                  }}
+                                  className="w-24 px-1.5 py-0.5 bg-amber-50/70 border border-amber-200 rounded text-[10px] font-sans text-gray-800 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                                />
                               </div>
                             </div>
 
@@ -2667,6 +2678,39 @@ export default function PetpoojaPOSPage() {
                       >
                         <Printer size={14} /> Print Bill / Tax Invoice
                       </button>
+                      {activeGroup && activeGroup.orders.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const merged = new Map<string, { name: string; qty: number }>();
+                            for (const ord of activeGroup.orders) {
+                              let items: any[] = [];
+                              try { items = typeof ord.items === "string" ? JSON.parse(ord.items) : ord.items; } catch {}
+                              if (!Array.isArray(items)) continue;
+                              for (const it of items) {
+                                if (it.id === "NOTE") continue;
+                                const name = String(it.name || "Item");
+                                const qty = Number(it.qty || 1);
+                                const ex = merged.get(name);
+                                if (ex) ex.qty += qty;
+                                else merged.set(name, { name, qty });
+                              }
+                            }
+                            const rows = Array.from(merged.values())
+                              .map(it => `<tr><td style="padding:3px 0;">${escapeHtml(it.name)}</td><td style="padding:3px 0;text-align:right;font-weight:bold;">${it.qty}</td></tr>`)
+                              .join("");
+                            const html = `<!DOCTYPE html><html><head><style>@page{margin:0;size:80mm auto;}body{font-family:monospace;width:70mm;margin:0 auto;padding:2mm;font-size:12px;}</style></head><body><div style="text-align:center;font-weight:bold;font-size:14px;border-bottom:1px dashed #000;padding-bottom:4px;margin-bottom:6px;">CHECK KOT - ${escapeHtml(activeGroup.table)}</div><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;border-bottom:1px solid #000;">Item</th><th style="text-align:right;border-bottom:1px solid #000;">Qty</th></tr></thead><tbody>${rows}</tbody></table><div style="border-top:1px dashed #000;margin-top:6px;padding-top:4px;text-align:center;font-size:10px;">Verification Slip Only</div><script>window.onload=function(){try{window.print();}catch(e){}}</script></body></html>`;
+                            const res = await printFinalCustomerBill("bill", html);
+                            if (res === "manual") {
+                              const w = window.open("", "", "width=400,height=600");
+                              if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+                            }
+                          }}
+                          className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition shadow-xs flex items-center justify-center gap-1.5"
+                        >
+                          <Printer size={14} /> Check KOT (Verify Items)
+                        </button>
+                      )}
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         <button
