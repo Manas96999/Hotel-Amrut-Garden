@@ -3443,14 +3443,33 @@ export default function PetpoojaPOSPage() {
                 </div>
               )}
 
-              {/* Customer Mobile (Optional) */}
+              {/* Discount Amount (₹) */}
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Customer Mobile Number (Optional):</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Discount (₹):</label>
                 <input
-                  type="tel"
-                  placeholder="e.g. 9876543210 (for WhatsApp invoice)"
-                  value={waPhone}
-                  onChange={(e) => setWaPhone(e.target.value)}
+                  type="number"
+                  min="0"
+                  placeholder="0"
+                  value={waModal.data.discount || ""}
+                  onChange={(e) => {
+                    const sub = waModal.data.subtotal || 0;
+                    const disc = Math.min(sub, Math.max(0, Number(e.target.value) || 0));
+                    const net = Math.max(0, sub - disc);
+                    const ac = billing.acEnabled ? acAmount(net, billing) : 0;
+                    const g = Math.round((net + ac) * 0.05);
+                    const newGrand = net + ac + g;
+                    setWaModal(prev => ({
+                      ...prev,
+                      data: {
+                        ...prev.data,
+                        discount: disc,
+                        gst: g,
+                        grandTotal: newGrand
+                      }
+                    }));
+                    if (waModal.paymentMethod === 'CASH') setCashTendered(newGrand);
+                    else if (waModal.paymentMethod === 'SPLIT') setSplitCashAmt(Math.round(newGrand / 2));
+                  }}
                   className="w-full border-2 border-gray-200 rounded-xl p-2.5 font-mono font-bold text-gray-800 focus:border-gray-900 outline-none text-xs"
                 />
               </div>
