@@ -1782,7 +1782,7 @@ export default function PetpoojaPOSPage() {
 
                     {/* Tile Footer Action */}
                     {!isFree && (
-                      <div className="pt-1 border-t border-black/10 flex items-center justify-end text-xs text-gray-800">
+                      <div className="pt-1 border-t border-black/10 flex items-center justify-center text-xs text-gray-800">
                         <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
                           <span
                             role="button"
