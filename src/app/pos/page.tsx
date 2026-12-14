@@ -1159,6 +1159,15 @@ export default function PetpoojaPOSPage() {
       </html>
     `;
 
+    const orderIdsToBill = groupOrders.map((o: any) => o.id).filter(Boolean);
+    if (orderIdsToBill.length > 0) {
+      fetch("/api/orders/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderIds: orderIdsToBill, status: "billing" }),
+      }).then(() => fetchOrders()).catch(() => {});
+    }
+
     const billPrintResult = await printFinalCustomerBill("bill", invoiceHtml);
     if (billPrintResult !== "manual") return;
 
