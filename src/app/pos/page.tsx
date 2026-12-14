@@ -421,7 +421,8 @@ export default function PetpoojaPOSPage() {
           const deduped = json.orders.filter((o: any) => {
             const ms = new Date(o.paid_at || o.updated_at || o.created_at || 0).getTime();
             const bucket = Math.floor(ms / 300000);
-            const key = `${o.table_number}::${bucket}::${o.total_amount}`;
+            const gTot = getSettledOrderFinancials(o).grandTotal;
+            const key = `${o.table_number}::${bucket}::${gTot}`;
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
