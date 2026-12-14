@@ -3358,6 +3358,24 @@ export default function PetpoojaPOSPage() {
                     key={mode}
                     type="button"
                     onClick={() => {
+                      if (mode === 'DUE') {
+                        const d = waModal.data;
+                        setWaModal({ isOpen: false, data: null, paymentMethod: null });
+                        setDueModal({
+                          isOpen: true,
+                          data: {
+                            tableNumber: d?.tableNumber,
+                            orderIds: (d?.groupOrders || []).map((o: any) => o.id),
+                            grandTotal: d?.grandTotal || 0,
+                            discount: d?.discount || 0,
+                            serviceChargeEnabled: false,
+                            acCharge: applyAc,
+                            paymentMethod: 'CASH',
+                          },
+                        });
+                        setDuePaidAmount("0");
+                        return;
+                      }
                       setWaModal(prev => ({ ...prev, paymentMethod: mode }));
                       if (mode === 'CASH') setCashTendered(waModal.data?.grandTotal || 0);
                       else if (mode === 'SPLIT') setSplitCashAmt(Math.round((waModal.data?.grandTotal || 0) / 2));
