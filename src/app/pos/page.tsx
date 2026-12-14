@@ -419,8 +419,9 @@ export default function PetpoojaPOSPage() {
         if (json.success && Array.isArray(json.orders)) {
           const seen = new Set<string>();
           const deduped = json.orders.filter((o: any) => {
-            const timeStr = new Date(o.updated_at || o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const key = `${o.table_number}::${timeStr}::${o.total_amount}`;
+            const ms = new Date(o.paid_at || o.updated_at || o.created_at || 0).getTime();
+            const bucket = Math.floor(ms / 300000);
+            const key = `${o.table_number}::${bucket}::${o.total_amount}`;
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
