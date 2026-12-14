@@ -167,7 +167,7 @@ export default function PetpoojaPOSPage() {
   const [waModal, setWaModal] = useState<{
     isOpen: boolean;
     data: any;
-    paymentMethod: 'CASH' | 'UPI' | 'SPLIT' | null;
+    paymentMethod: 'CASH' | 'UPI' | 'SPLIT' | 'DUE' | null;
   }>({ isOpen: false, data: null, paymentMethod: null });
   const [waPhone, setWaPhone] = useState('');
   const [cashTendered, setCashTendered] = useState<number>(0);
