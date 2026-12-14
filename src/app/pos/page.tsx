@@ -590,7 +590,7 @@ export default function PetpoojaPOSPage() {
       toast.error("Choose the dish option before adding it");
       return;
     }
-    const cartKey = choices.length ? `${item.id}::${selectedName}` : String(item.id);
+    const cartKey = item._cartKey || (choices.length ? `${item.id}::${selectedName}` : String(item.id));
     const selectedItem = { ...item, name: selectedName, menuBaseName: sourceName, _cartKey: cartKey };
     lastAddedCartKeyRef.current = cartKey;
     setSearchQuery("");
