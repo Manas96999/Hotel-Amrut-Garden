@@ -778,14 +778,16 @@ export default function PetpoojaPOSPage() {
       });
 
       if (data.order?.id !== undefined && data.order?.id !== null) {
-        await printKOTSlip(
-          selectedTable,
-          orderNumber,
-          data.order.id,
-          cartItems,
-          cookingNotes,
-          selectedCaptain,
-        );
+        if (skipPrint !== true) {
+          await printKOTSlip(
+            selectedTable,
+            orderNumber,
+            data.order.id,
+            cartItems,
+            cookingNotes,
+            selectedCaptain,
+          );
+        }
         clearPosKotIntent(idemKey);
         posKotIntentKey = null;
       } else {
