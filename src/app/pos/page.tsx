@@ -1095,8 +1095,8 @@ export default function PetpoojaPOSPage() {
           <div class="text-center">
             <div class="header-title">Hotel White Bliss</div>
             <div class="header-sub">Dnyaneshwar Nagar, Pathardi Phata, Nashik 422009</div>
-            <div class="header-sub">GSTIN: 27AABCH1234F1Z5 • FSSAI: 11521045000123</div>
-            <div class="header-sub">Contact: +91 7499934257</div>
+            <div class="header-sub">GSTIN: 27CIQPN0999H1ZH • FSSAI: 11521045000123</div>
+            <div class="header-sub">Contact: +91 77698 39973</div>
           </div>
           <div class="divider"></div>
           <div class="text-center bold" style="font-size: 12px; letter-spacing: 1.5px; margin: 2px 0;">TAX INVOICE</div>
