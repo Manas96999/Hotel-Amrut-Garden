@@ -1063,10 +1063,10 @@ export default function PetpoojaPOSPage() {
             body {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, monospace;
               color: #000;
-              width: 76mm;
+              width: 70mm;
               max-width: 100%;
               margin: 0 auto;
-              padding: 3mm 2.5mm;
+              padding: 2mm 2mm;
               font-size: 12px;
               line-height: 1.35;
               overflow: hidden;
