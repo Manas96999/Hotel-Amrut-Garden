@@ -137,7 +137,7 @@ export default function MenuBuilder() {
       ...formData,
       short_code: String(formData.short_code || generateShortCode(String(formData.name || ""))).trim().toLowerCase(),
       short_code_2: String(formData.short_code_2 || "").trim().toLowerCase(),
-      base_price: formData.base_price ?? formData.price,
+      base_price: Number(formData.price),
       section: finalSection,
       is_available: formData.is_available ?? true,
       choice: formData.choice || "Veg",
