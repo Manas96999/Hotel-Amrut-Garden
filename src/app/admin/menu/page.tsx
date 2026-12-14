@@ -67,7 +67,7 @@ export default function MenuBuilder() {
             String(it.short_code_2 || "").trim().toUpperCase() === code)
       );
       if (conflict) {
-        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        toast(`Already added in another dish (${conflict.name})`);
         return;
       }
     }
@@ -104,7 +104,7 @@ export default function MenuBuilder() {
             String(it.short_code_2 || "").trim().toUpperCase() === code)
       );
       if (conflict) {
-        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        toast(`Already added in another dish (${conflict.name})`);
         return;
       }
     }
@@ -160,7 +160,7 @@ export default function MenuBuilder() {
             String(it.short_code_2 || "").trim().toUpperCase() === code)
       );
       if (conflict) {
-        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        toast(`Already added in another dish (${conflict.name})`);
         return;
       }
     }
@@ -230,7 +230,7 @@ export default function MenuBuilder() {
             String(it.short_code_2 || "").trim().toUpperCase() === code)
       );
       if (conflict) {
-        toast.error(`Short code "${code}" is already used by "${conflict.name}"`);
+        toast(`Already added in another dish (${conflict.name})`);
         return;
       }
     }
