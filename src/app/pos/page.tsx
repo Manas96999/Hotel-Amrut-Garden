@@ -559,6 +559,8 @@ export default function PetpoojaPOSPage() {
   const categories = ["ALL", ...Array.from(new Set(menuItems.map(m => m.category)))];
 
   // Cart operations
+  const lastAddedCartKeyRef = React.useRef<string | null>(null);
+
   const addToCart = (item: any) => {
     const sourceName = item.menuBaseName || item.name;
     const choices = getMenuNameChoices(sourceName);
@@ -569,6 +571,7 @@ export default function PetpoojaPOSPage() {
     }
     const cartKey = choices.length ? `${item.id}::${selectedName}` : String(item.id);
     const selectedItem = { ...item, name: selectedName, menuBaseName: sourceName, _cartKey: cartKey };
+    lastAddedCartKeyRef.current = cartKey;
     setCart(prev => ({
       ...prev,
       [cartKey]: {
@@ -1235,12 +1238,33 @@ export default function PetpoojaPOSPage() {
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
+    if (!normalizedSearch && lastAddedCartKeyRef.current && cart[lastAddedCartKeyRef.current]) {
+      event.preventDefault();
+      addToCart(cart[lastAddedCartKeyRef.current].item);
+      return;
+    }
     const topMatch = exactShortCodeMatch || (filteredMenuItems.length === 1 ? filteredMenuItems[0] : undefined);
     if (!topMatch) return;
     event.preventDefault();
     addToCart(topMatch);
     setSearchQuery("");
   };
+
+  useEffect(() => {
+    if (!selectedTable && activeView !== 'quick_bill') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.repeat) return;
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
+      const key = lastAddedCartKeyRef.current;
+      if (key && cart[key]) {
+        e.preventDefault();
+        addToCart(cart[key].item);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedTable, activeView, cart]);
 
   return (
     <StationSecurityGuard stationName="POS & Billing Desk" stationRole="Cashier & Counter Staff">
@@ -2417,15 +2441,61 @@ export default function PetpoojaPOSPage() {
                     </div>
                   )}
 
-                  {/* Settle / Bill Print (if table has running orders) */}
-                  {activeGroup && activeGroup.orders.length > 0 && (
+                  {/* Settle / Bill Print (if table has running orders or items in cart) */}
+                  {((activeGroup && activeGroup.orders.length > 0) || (cartItemCount > 0 && activeView !== 'quick_bill')) && (
                     <div className="space-y-2">
                       <button
-                        onClick={() => {
+                        onClick={async () => {
+                          let ordersToPrint = activeGroup ? [...activeGroup.orders] : [];
+                          const tableNum = activeGroup?.table || selectedTable || "";
+                          if (cartItemCount > 0 && tableNum) {
+                            const itemsPayload = Object.values(cart).map(c => ({
+                              id: c.item.id,
+                              name: c.item.name,
+                              price: c.item.price,
+                              qty: c.qty,
+                              station: c.item.station || "KITCHEN"
+                            }));
+                            if (cookingNotes.trim()) {
+                              itemsPayload.push({ id: "NOTE", name: `NOTE: ${cookingNotes.trim()}`, price: 0, qty: 1, station: "KITCHEN" });
+                            }
+                            try {
+                              const res = await fetch("/api/orders", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  tableNumber: tableNum,
+                                  items: itemsPayload,
+                                  totalAmount: cartSubtotal,
+                                  status: "received"
+                                })
+                              });
+                              const data = await res.json();
+                              if (!res.ok || !data.success) {
+                                toast.error(data.error || "Failed to add items to bill");
+                                return;
+                              }
+                              const newOrder = data.order || {
+                                id: data.id || Date.now(),
+                                table_number: tableNum,
+                                items: itemsPayload,
+                                total_amount: cartSubtotal,
+                                status: "received",
+                                created_at: new Date().toISOString()
+                              };
+                              ordersToPrint = [...ordersToPrint, newOrder];
+                              setCart({});
+                              setCookingNotes("");
+                              fetchOrders();
+                            } catch {
+                              toast.error("Failed to save items before printing bill");
+                              return;
+                            }
+                          }
                           printOfficialInvoice(
-                            activeGroup.table,
-                            activeGroup.orders,
-                            activeGroup.total,
+                            tableNum,
+                            ordersToPrint,
+                            (activeGroup?.total || 0) + cartSubtotal,
                             calculatedDiscount,
                             gst,
                             serviceCharge,
