@@ -3473,11 +3473,11 @@ export default function PetpoojaPOSPage() {
                   value={waModal.data.discount || ""}
                   onChange={(e) => {
                     const sub = waModal.data.subtotal || 0;
-                    const disc = Math.min(sub, Math.max(0, Number(e.target.value) || 0));
-                    const net = Math.max(0, sub - disc);
-                    const ac = billing.acEnabled ? acAmount(net, billing) : 0;
-                    const g = Math.round((net + ac) * 0.05);
-                    const newGrand = net + ac + g;
+                    const ac = billing.acEnabled ? acAmount(sub, billing) : 0;
+                    const g = Math.round((sub + ac) * 0.05);
+                    const origGrand = sub + ac + g;
+                    const disc = Math.min(origGrand, Math.max(0, Number(e.target.value) || 0));
+                    const newGrand = Math.max(0, origGrand - disc);
                     setWaModal(prev => ({
                       ...prev,
                       data: {
