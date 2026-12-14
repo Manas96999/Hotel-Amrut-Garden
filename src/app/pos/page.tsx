@@ -1651,9 +1651,23 @@ export default function PetpoojaPOSPage() {
               )}
             </div>
 
-            {/* 15 TABLE TILES GRID (RESPONSIVE) */}
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-1.5 sm:gap-2">
-              {filteredTables.map(t => {
+            {/* 15 TABLE TILES GRID (GROUPED BY SECTION) */}
+            <div className="space-y-3">
+              {Array.from(
+                filteredTables.reduce((acc, t) => {
+                  const sec = t.sectionName || "Other";
+                  if (!acc.has(sec)) acc.set(sec, []);
+                  acc.get(sec)!.push(t);
+                  return acc;
+                }, new Map<string, typeof filteredTables>())
+              ).map(([secName, secTables]) => (
+                <div key={secName}>
+                  <div className="text-[11px] font-black uppercase tracking-wider text-gray-700 bg-gray-200/80 px-2.5 py-1 rounded-lg mb-1.5 flex items-center justify-between">
+                    <span>{secName}</span>
+                    <span className="text-[10px] font-bold text-gray-500">{secTables.length}</span>
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-1.5 sm:gap-2">
+              {secTables.map(t => {
                 const isFree = t.status === "FREE";
                 const isOccupied = t.status === "OCCUPIED";
                 const isBilling = t.status === "BILLING";
@@ -1747,6 +1761,9 @@ export default function PetpoojaPOSPage() {
                   </button>
                 );
               })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
