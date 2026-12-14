@@ -814,7 +814,7 @@ export default function PetpoojaPOSPage() {
   const markPaid = async (
     tableNumber: string, 
     orderIds: number[], 
-    paymentMethod: 'CASH' | 'UPI' | 'SWIGGY' | 'ZOMATO' | 'SPLIT', 
+    paymentMethod: 'CASH' | 'UPI' | 'SWIGGY' | 'ZOMATO' | 'SPLIT' | 'DUE', 
     customerPhoneNum?: string,
     financials?: {
       subtotal?: number;
