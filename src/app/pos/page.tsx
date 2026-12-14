@@ -1616,7 +1616,7 @@ export default function PetpoojaPOSPage() {
             </div>
 
             {/* 15 TABLE TILES GRID (RESPONSIVE) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-1.5 sm:gap-2">
               {filteredTables.map(t => {
                 const isFree = t.status === "FREE";
                 const isOccupied = t.status === "OCCUPIED";
@@ -1633,41 +1633,41 @@ export default function PetpoojaPOSPage() {
                       setDiscountPercent(0);
                       setCustomDiscountAmt(0);
                     }}
-                    className={`relative p-3 sm:p-4 rounded-2xl border-2 text-left flex flex-col justify-between transition-all active:scale-[0.98] shadow-xs min-h-[115px] sm:min-h-[135px] group ${
+                    className={`relative p-2 rounded-xl border-2 text-left flex flex-col justify-between transition-all active:scale-[0.98] shadow-xs min-h-[76px] sm:min-h-[84px] group ${
                       isBilling
-                        ? "bg-amber-50/90 border-amber-400 ring-2 ring-amber-300 shadow-amber-100 animate-pulse"
+                        ? "bg-orange-200 border-orange-500 ring-2 ring-orange-300 shadow-orange-100 animate-pulse"
                         : isOccupied
-                        ? "bg-white border-blue-400 hover:border-blue-500 shadow-xs"
-                        : "bg-white border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50/30"
+                        ? "bg-yellow-300 border-yellow-500 hover:bg-yellow-400/90 shadow-xs"
+                        : "bg-emerald-200 border-emerald-500 hover:bg-emerald-300/80"
                     }`}
                   >
                     {/* Tile Top */}
                     <div className="flex items-start justify-between w-full gap-1">
                       <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-lg sm:text-xl font-black text-gray-900 font-mono">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className="text-sm sm:text-base font-black text-gray-900 font-mono leading-tight">
                             {formatPosTableLabel(t.tableNumber, t.sectionName)}
                           </span>
-                          <span className="text-[9px] sm:text-[10px] text-gray-400 font-bold">
+                          <span className="text-[8px] sm:text-[9px] text-gray-700 font-bold">
                             [{t.sectionName}]
                           </span>
                         </div>
                         {isFree && (
-                          <div className="flex items-center gap-1 mt-0.5 sm:mt-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700">Available</span>
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>
+                            <span className="text-[9px] sm:text-[10px] font-bold text-emerald-950">Available</span>
                           </div>
                         )}
                       </div>
 
                       {/* Status Badges */}
                       {isBilling && (
-                        <span className="text-[9px] sm:text-[10px] font-extrabold uppercase bg-amber-500 text-white px-1.5 sm:px-2 py-0.5 rounded-full shadow-xs shrink-0">
+                        <span className="text-[8px] sm:text-[9px] font-extrabold uppercase bg-orange-600 text-white px-1.5 py-0.5 rounded-full shadow-xs shrink-0">
                           Bill
                         </span>
                       )}
                       {isOccupied && (
-                        <span className="text-[9px] sm:text-[10px] font-bold uppercase bg-blue-100 text-blue-800 border border-blue-200 px-1.5 sm:px-2 py-0.5 rounded-full shrink-0">
+                        <span className="text-[8px] sm:text-[9px] font-bold uppercase bg-yellow-500 text-yellow-950 border border-yellow-600 px-1.5 py-0.5 rounded-full shrink-0">
                           Dining
                         </span>
                       )}
@@ -1675,45 +1675,45 @@ export default function PetpoojaPOSPage() {
 
                     {/* Tile Middle / Running Data */}
                     {isOccupied && (
-                      <div className="my-1.5 p-1.5 sm:p-2 bg-blue-50/70 rounded-xl border border-blue-100/80">
+                      <div className="my-1 p-1 bg-yellow-200/80 rounded-lg border border-yellow-500/50">
                         <div className="flex items-baseline justify-between">
-                          <span className="text-[11px] sm:text-xs text-blue-900 font-bold">Running</span>
-                          <span className="text-sm sm:text-base font-black text-blue-950 font-mono">₹{t.total}</span>
+                          <span className="text-[9px] sm:text-[10px] text-yellow-950 font-bold">Running</span>
+                          <span className="text-xs sm:text-sm font-black text-yellow-950 font-mono">₹{t.total}</span>
                         </div>
-                        <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-blue-700 mt-0.5">
+                        <div className="flex items-center justify-between text-[8px] sm:text-[9px] text-yellow-900 mt-0.5">
                           <span>{t.itemCount} Items</span>
                           <span className="flex items-center gap-0.5 font-mono">
-                            <Clock size={9} /> {t.elapsedMinutes}m
+                            <Clock size={8} /> {t.elapsedMinutes}m
                           </span>
                         </div>
                       </div>
                     )}
 
                     {isBilling && (
-                      <div className="my-1.5 p-1.5 sm:p-2 bg-amber-100/70 rounded-xl border border-amber-200">
+                      <div className="my-1 p-1 bg-orange-100/80 rounded-lg border border-orange-400">
                         <div className="flex items-baseline justify-between">
-                          <span className="text-[11px] sm:text-xs text-amber-900 font-bold">Bill Due</span>
-                          <span className="text-sm sm:text-base font-black text-amber-950 font-mono">₹{t.total}</span>
+                          <span className="text-[9px] sm:text-[10px] text-orange-950 font-bold">Bill Due</span>
+                          <span className="text-xs sm:text-sm font-black text-orange-950 font-mono">₹{t.total}</span>
                         </div>
-                        <div className="text-[9px] sm:text-[10px] text-amber-800 mt-0.5">
+                        <div className="text-[8px] sm:text-[9px] text-orange-900 mt-0.5">
                           Requested
                         </div>
                       </div>
                     )}
 
                     {/* Tile Footer Action */}
-                    <div className="pt-1.5 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                    <div className="pt-1 border-t border-black/10 flex items-center justify-between text-xs text-gray-800">
                       {isFree ? (
                         <>
-                          <span className="text-[10px] sm:text-[11px] font-bold text-emerald-800 flex items-center gap-0.5">
-                            ⚡ Punch Order
+                          <span className="text-[9px] sm:text-[10px] font-bold text-emerald-950 flex items-center gap-0.5">
+                            ⚡ Punch
                           </span>
-                          <ChevronRight size={13} className="text-emerald-600 group-hover:translate-x-1 transition-transform" />
+                          <ChevronRight size={11} className="text-emerald-900 group-hover:translate-x-1 transition-transform" />
                         </>
                       ) : (
                         <>
-                          <span className="text-[10px] sm:text-[11px] font-bold text-gray-700">Manage / Settle</span>
-                          <ChevronRight size={13} className="text-gray-400 group-hover:translate-x-1 transition-transform" />
+                          <span className="text-[9px] sm:text-[10px] font-bold text-gray-900">Settle</span>
+                          <ChevronRight size={11} className="text-gray-700 group-hover:translate-x-1 transition-transform" />
                         </>
                       )}
                     </div>
