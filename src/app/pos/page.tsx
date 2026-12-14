@@ -3693,7 +3693,7 @@ export default function PetpoojaPOSPage() {
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-4 space-y-3" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b pb-2">
               <h3 className="font-black text-sm text-gray-900">
-                {formatPosTableLabel(quickViewTable, getSectionNameForTable(quickViewTable))} — Running Items
+                {formatPosTableLabel(quickViewTable, getSectionNameForTable(quickViewTable, tableSections))} — Running Items
               </h3>
               <button onClick={() => setQuickViewTable(null)} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500">
                 <X size={16} />
