@@ -581,6 +581,7 @@ export default function PetpoojaPOSPage() {
     const cartKey = choices.length ? `${item.id}::${selectedName}` : String(item.id);
     const selectedItem = { ...item, name: selectedName, menuBaseName: sourceName, _cartKey: cartKey };
     lastAddedCartKeyRef.current = cartKey;
+    setSearchQuery("");
     setCart(prev => ({
       ...prev,
       [cartKey]: {
