@@ -1637,6 +1637,20 @@ export default function PetpoojaPOSPage() {
                 {/* Quick Channel Buttons */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
+                    onClick={() => {
+                      const running = tablesList.filter(t => t.status !== "FREE");
+                      const free = tablesList.filter(t => t.status === "FREE");
+                      setMoveTableModal({
+                        isOpen: true,
+                        from: running[0]?.tableNumber || "",
+                        to: free[0]?.tableNumber || "",
+                      });
+                    }}
+                    className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition shadow-xs"
+                  >
+                    <span>⇄ Move Table</span>
+                  </button>
+                  <button
                     onClick={() => { setSelectedChannel('TAKEAWAY'); setIsDeliveryChannelModalOpen(true); }}
                     className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition shadow-xs"
                   >
