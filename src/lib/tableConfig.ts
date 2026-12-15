@@ -7,7 +7,7 @@ export interface TableSection {
 export function getTableCodePrefix(section: Pick<TableSection, 'id' | 'name'> | string): string | null {
   const label = typeof section === 'string' ? section : `${section.id} ${section.name}`;
   const normalized = label.toUpperCase();
-  if (normalized.includes('GARDEN')) return 'B';
+  if (normalized.includes('GARDEN')) return 'R';
   if (normalized.includes('PRIVATE')) return 'G';
   if (normalized.includes('INDOOR')) return 'R';
   if (normalized.includes('GROUND')) return 'G';
@@ -59,7 +59,7 @@ export function formatPosTableLabel(tableNumber: string, sectionName: string): s
     const prefix = match[1];
     let num = Number(match[2]);
     if (prefix === 'G' && num >= 31 && num <= 38) num -= 30;
-    else if (prefix === 'B' && num >= 41 && num <= 55) num -= 40;
+    else if ((prefix === 'B' || prefix === 'R') && num >= 41 && num <= 55) num -= 40;
     return `${prefix}-${num}`;
   }
   return /^\d+$/.test(code) ? code.padStart(2, '0') : code;
