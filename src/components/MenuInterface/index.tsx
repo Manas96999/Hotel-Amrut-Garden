@@ -23,6 +23,7 @@ import { IMenu } from "@/types/menu"
 import { motion, AnimatePresence } from "framer-motion"
 import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu"
 import { generateShortCode } from "@/lib/menuSource"
+import { BRAND } from "@/lib/brand"
 
 function formatMenuItems(rawItems: any[], merchantId: string): IMenu[] {
   return (rawItems || []).map(item => {
@@ -84,9 +85,11 @@ function formatMenuItems(rawItems: any[], merchantId: string): IMenu[] {
 }
 
 function MerchantPage({ merchantId, token, isPosMode = false }: { merchantId: string, token?: string, isPosMode?: boolean }) {
-  // Pre-load default menu items immediately for instantaneous zero-latency mobile rendering
-  const [menu, setMenu] = useState<IMenu[]>(() => formatMenuItems(DEFAULT_MENU_ITEMS, merchantId));
-  const [loading, setLoading] = useState(false);
+  // Pre-load default menu items immediately when sample menu is enabled
+  const [menu, setMenu] = useState<IMenu[]>(() =>
+    BRAND.useSampleMenu ? formatMenuItems(DEFAULT_MENU_ITEMS, merchantId) : []
+  );
+  const [loading, setLoading] = useState(!BRAND.useSampleMenu);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [vegFilter, setVegFilter] = useState<"ALL" | "VEG" | "NON_VEG">("ALL");
@@ -272,8 +275,8 @@ function MerchantPage({ merchantId, token, isPosMode = false }: { merchantId: st
           <div className="relative min-h-[50vh] sm:min-h-[70vh] flex items-end justify-center pb-20 overflow-hidden">
             <div className="absolute inset-0 z-0">
               <Image
-                src="/hotel-white-bliss.jpg"
-                alt="Hotel White Bliss"
+                src={BRAND.aboutImage}
+                alt={BRAND.name}
                 fill
                 priority
                 className="object-cover scale-105"
@@ -308,7 +311,7 @@ function MerchantPage({ merchantId, token, isPosMode = false }: { merchantId: st
             <div className="relative z-10 w-full px-4 sm:px-8 max-w-3xl flex flex-col items-center text-center">
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-xs uppercase tracking-widest text-[#A18D6D] bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-[#A18D6D]/30 font-medium">
-                  Hotel White Bliss
+                  {BRAND.name}
                 </span>
                 <span className="text-xs font-bold text-amber-200 bg-amber-950/70 backdrop-blur-md px-3 py-1 rounded-full border border-amber-400/40 flex items-center gap-1 shadow-xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -319,7 +322,7 @@ function MerchantPage({ merchantId, token, isPosMode = false }: { merchantId: st
                 Culinary Experience
               </h1>
               <p className="mt-2 text-xs sm:text-sm text-gray-200 font-light max-w-md drop-shadow-sm">
-                Explore authentic vegetarian specialties, tandoori starters, aromatic biryanis & rich paneer curries.
+                {BRAND.menuSubtitle}
               </p>
             </div>
           </div>

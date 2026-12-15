@@ -1,5 +1,6 @@
 "use client"
 import Image from "next/image"
+import { BRAND } from "@/lib/brand"
 import SectionOne from "./SectionOne"
 import { ReactLenis } from 'lenis/react';
 import SectionTwo from "./SectionTwo";
@@ -14,8 +15,8 @@ export default function Index() {
             <div className="min-h-screen w-full flex flex-col justify-center">
                 <div className="fixed inset-0 -z-10 bg-black">
                     <Image
-                        src="/hotel-white-bliss.jpg"
-                        alt="Hotel White Bliss Entrance"
+                        src={BRAND.aboutImage}
+                        alt={`${BRAND.name} Entrance`}
                         fill
                         priority
                         className="object-cover object-center opacity-80"

@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import { NextResponse } from 'next/server';
 import { isOwnerAuthorized } from '@/lib/ownerAuth';
 import { buildBackup } from '@/lib/backup';
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
     return new NextResponse(JSON.stringify(backup), {
       headers: {
         'Content-Type': 'application/json',
-        'Content-Disposition': `attachment; filename="white-bliss-backup-${day}.json"`,
+        'Content-Disposition': `attachment; filename="${BRAND.slug}-backup-${day}.json"`,
         'Cache-Control': 'no-store',
       },
     });

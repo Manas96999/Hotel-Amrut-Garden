@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { BRAND } from "@/lib/brand";
 
 export default function BackupPage() {
   const [busy, setBusy] = useState(false);
@@ -12,7 +13,7 @@ export default function BackupPage() {
       const blob = await r.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `white-bliss-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `${BRAND.slug}-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
       setMsg("Backup downloaded. Keep it somewhere safe (Google Drive / pen drive).");

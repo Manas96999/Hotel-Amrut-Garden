@@ -1,4 +1,5 @@
-// Pure TypeScript Definitions and Default Master Data for Hotel White Bliss Inventory (Client & Server Safe)
+// Pure TypeScript Definitions and Default Master Data for Hotel Inventory (Client & Server Safe)
+import { BRAND } from '@/lib/brand';
 
 export interface InventoryItem {
   id: string;
@@ -189,7 +190,7 @@ export const DEFAULT_INVENTORY_ITEMS: InventoryItem[] = [
     unit: "kg",
     minAlertStock: 4.0,
     costPerUnit: 220,
-    vendorName: "Nashik Mandi Direct",
+    vendorName: BRAND.defaultVendor,
     vendorPhone: "9422778899",
     lastUpdated: "Yesterday"
   },
@@ -273,7 +274,7 @@ export const DEFAULT_INVENTORY_ITEMS: InventoryItem[] = [
     unit: "kg",
     minAlertStock: 8.0,
     costPerUnit: 35,
-    vendorName: "Nashik Mandi Direct",
+    vendorName: BRAND.defaultVendor,
     vendorPhone: "9422778899",
     lastUpdated: "Today, 06:45 AM"
   },
@@ -285,7 +286,7 @@ export const DEFAULT_INVENTORY_ITEMS: InventoryItem[] = [
     unit: "kg",
     minAlertStock: 10.0,
     costPerUnit: 30,
-    vendorName: "Nashik Mandi Direct",
+    vendorName: BRAND.defaultVendor,
     vendorPhone: "9422778899",
     lastUpdated: "Today, 06:45 AM"
   },
@@ -367,7 +368,7 @@ export const DEFAULT_PURCHASES: VendorPurchase[] = [
   {
     id: "pur-4",
     invoiceNo: "INV-NM-12",
-    vendorName: "Nashik Mandi Direct",
+    vendorName: BRAND.defaultVendor,
     vendorPhone: "9422778899",
     date: "Yesterday, 07:00 AM",
     itemsSummary: "Farm Fresh Tomatoes (25kg), Onions (30kg)",
@@ -411,7 +412,7 @@ export const DEFAULT_VENDORS: VendorAccount[] = [
   },
   {
     id: "v-4",
-    name: "Nashik Mandi Direct",
+    name: BRAND.defaultVendor,
     category: "Daily Farm Fresh Tomatoes, Onions, Coriander",
     phone: "9422778899",
     totalPurchased: 14200,

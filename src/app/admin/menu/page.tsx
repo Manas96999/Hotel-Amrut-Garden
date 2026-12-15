@@ -6,6 +6,7 @@ import { inferIsVeg } from "@/lib/inferVeg";
 import { Plus, Trash2, Edit2, Image as ImageIcon, Save, X, Search, CheckCircle2, XCircle, Tag, Utensils } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import { generateShortCode } from "@/lib/menuSource";
+import { BRAND } from "@/lib/brand";
 
 type MenuItem = {
   id: string;
@@ -715,7 +716,7 @@ export default function MenuBuilder() {
                                   src={item.image_url || '/menu/placeholder.jpg'}
                                   alt={item.name}
                                   className="w-12 h-12 rounded-xl object-cover border border-gray-100 shadow-sm shrink-0"
-                                  onError={(e) => { (e.target as any).src = '/hotel-white-bliss.jpg'; }}
+                                  onError={(e) => { (e.target as any).src = BRAND.aboutImage; }}
                                 />
                                 <div>
                                   <p className="font-bold text-gray-900">{item.name}</p>
@@ -788,7 +789,7 @@ export default function MenuBuilder() {
                             src={item.image_url || '/menu/placeholder.jpg'}
                             alt={item.name}
                             className="w-14 h-14 rounded-xl object-cover border border-gray-100 shadow-sm shrink-0"
-                            onError={(e) => { (e.target as any).src = '/hotel-white-bliss.jpg'; }}
+                            onError={(e) => { (e.target as any).src = BRAND.aboutImage; }}
                           />
                           <div className="min-w-0">
                             <h3 className="font-bold text-gray-900 text-sm truncate">{item.name}</h3>

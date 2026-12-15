@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { TrendingUp, Users, DollarSign, Activity, Clock, Receipt, Download } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { consolidateOrders, ConsolidatedBill } from "@/lib/orderConsolidation";
+import { BRAND } from "@/lib/brand";
 
 export default function Dashboard() {
   const [stats, setStats] = useState({
@@ -162,7 +163,7 @@ export default function Dashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Analytics Dashboard</h1>
-              <p className="text-gray-500">Live sales and performance metrics • Hotel White Bliss</p>
+              <p className="text-gray-500">Live sales and performance metrics • {BRAND.name}</p>
             </div>
             <button
               onClick={exportTodayCsv}

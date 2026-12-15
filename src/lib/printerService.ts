@@ -1,5 +1,6 @@
 import toast from "react-hot-toast";
 import React from "react";
+import { BRAND } from "@/lib/brand";
 
 export interface PrinterSettings {
   kitchenPrinter: string;
@@ -457,7 +458,7 @@ export function buildKitchenKotHtml(payload: KotPayload): string {
       </button>
     </div>
     <div class="center bold" style="font-size:18px; letter-spacing: 1px;">*** KITCHEN KOT ***</div>
-    <div class="center bold" style="font-size:13px; margin-top:2px;">HOTEL WHITE BLISS</div>
+    <div class="center bold" style="font-size:13px; margin-top:2px;">${escapeHtml(BRAND.upperName)}</div>
     <div class="divider"></div>
     <div style="display:flex; justify-content:space-between; font-weight:900; font-size:16px;">
       <span>${escapeHtml(tableLabel)}</span>
@@ -548,7 +549,7 @@ export function buildBillingKotHtml(payload: KotPayload): string {
       </button>
     </div>
     <div class="center bold" style="font-size:17px; letter-spacing: 0.5px;">*** COUNTER KOT COPY ***</div>
-    <div class="center bold" style="font-size:13px; margin-top:2px;">HOTEL WHITE BLISS</div>
+    <div class="center bold" style="font-size:13px; margin-top:2px;">${escapeHtml(BRAND.upperName)}</div>
     <div class="divider"></div>
     <div style="display:flex; justify-content:space-between; font-weight:900; font-size:15px;">
       <span>${escapeHtml(tableLabel)}</span>
@@ -602,7 +603,7 @@ export function buildKitchenEscPosText(payload: KotPayload): string {
   const lines = [
     "\x1B\x40", // ESC @ initialize printer
     "       *** KITCHEN KOT ***",
-    "       HOTEL WHITE BLISS",
+    `       ${BRAND.upperName}`,
     "------------------------------------------",
     `${tableLabel.padEnd(22)} KOT #${payload.orderNumber}`,
     `Time: ${timeStr}`,
@@ -629,7 +630,7 @@ export function buildBillingEscPosText(payload: KotPayload): string {
   const lines = [
     "\x1B\x40", // ESC @ initialize printer
     "     *** COUNTER KOT COPY ***",
-    "        HOTEL WHITE BLISS",
+    `        ${BRAND.upperName}`,
     "------------------------------------------",
     `${tableLabel.padEnd(22)} KOT #${payload.orderNumber}`,
     `Time: ${timeStr}`,
@@ -653,7 +654,7 @@ function buildFinalBillEscPosText(payload: FinalBillPayload): string {
   const serviceCharge = Number(payload.serviceCharge) || 0;
   const lines = [
     "\x1B\x40",
-    "        HOTEL WHITE BLISS",
+    `        ${BRAND.upperName}`,
     "------------------------------------------",
     `BILL #${payload.invoiceNumber}`,
     `${tableLabel} | ${timeStr}`,
@@ -703,7 +704,7 @@ export function buildFinalBillHtml(payload: FinalBillPayload): string {
     table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px} th,td{padding:3px 0;overflow-wrap:anywhere} th:not(:first-child),td:not(:first-child){white-space:nowrap;text-align:right} th{border-top:1px dashed #000;border-bottom:1px dashed #000}
     .row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:2mm;width:100%;margin:3px 0}.row span:first-child{min-width:0;overflow-wrap:anywhere}.row span:last-child{text-align:right;white-space:nowrap}.total{font-size:14px;font-weight:bold}
   </style></head><body>
-    <div class="center bold" style="font-size:18px">HOTEL WHITE BLISS</div>
+    <div class="center bold" style="font-size:18px">${escapeHtml(BRAND.upperName)}</div>
     <div class="divider"></div>
     <div class="center bold">CUSTOMER BILL</div>
     <div class="row"><span>Bill #${escapeHtml(payload.invoiceNumber)}</span><span>${escapeHtml(tableLabel)}</span></div>

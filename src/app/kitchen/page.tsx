@@ -7,6 +7,7 @@ import { useLive } from "@/lib/useLive";
 import StationSecurityGuard, { lockCurrentStation } from "@/components/common/StationSecurityGuard";
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
 import { dispatchKitchenKotPrint, hasPosKotIntent, shouldRetryKotPrint } from "@/lib/printerService";
+import { BRAND } from "@/lib/brand";
 
 function escapeHtml(str: any): string {
   return String(str || '')
@@ -359,7 +360,7 @@ export default function KitchenDashboard() {
                 LIVE
               </span>
             </div>
-            <p className="text-xs text-amber-200/70 font-medium">Hotel White Bliss • Chef Station</p>
+            <p className="text-xs text-amber-200/70 font-medium">{BRAND.name} • Chef Station</p>
           </div>
         </div>
 

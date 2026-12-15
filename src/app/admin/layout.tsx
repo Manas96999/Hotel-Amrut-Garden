@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BRAND } from "@/lib/brand";
 import { 
   LayoutDashboard, Menu as MenuIcon, QrCode, LogOut, ChevronLeft, ChevronRight, 
   Menu, BarChart, CalendarDays, Users, Boxes, UserCheck, ShieldCheck, Lock, 
@@ -206,7 +207,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <span>Restricted Owner App</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold font-serif text-white mt-2">
-                Hotel White Bliss
+                {BRAND.name}
               </h1>
               <p className="text-xs text-gray-400 mt-0.5">
                 Backoffice Executive Management Portal
@@ -226,7 +227,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   type="text"
                   autoFocus
                   required
-                  placeholder="owner@hotelwhitebliss.com"
+                  placeholder={BRAND.email || `owner@${BRAND.slug}.com`}
                   value={emailInput}
                   onChange={(e) => {
                     setEmailInput(e.target.value);
@@ -518,7 +519,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <input
                   type="text"
                   required
-                  placeholder="e.g. owner@hotelwhitebliss.com"
+                  placeholder={`e.g. ${BRAND.email || `owner@${BRAND.slug}.com`}`}
                   value={newEmailVal}
                   onChange={(e) => setNewEmailVal(e.target.value)}
                   className="w-full text-sm py-2.5 px-3.5 bg-[#14120E] border border-[#4D4335] rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-amber-400 transition"

@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { useBilling } from "@/lib/useBilling";
 import { businessDate } from "@/lib/businessDay";
 import { consolidateOrders, ConsolidatedBill } from "@/lib/orderConsolidation";
+import { BRAND } from "@/lib/brand";
 
 function toLocalDateString(d: Date): string {
   const year = d.getFullYear();
@@ -214,10 +215,10 @@ export default function SalesReport() {
       </head>
       <body>
         <div class="text-center">
-          <div class="title">HOTEL WHITE BLISS</div>
-          <div style="font-weight: bold; color: #15803d; font-size: 10px;">PURE VEG MULTICUISINE & BANQUETS</div>
-          <div>Dnyaneshwar Nagar, Pathardi Phata, Nashik 422009</div>
-          <div>GSTIN: 27AABCH1234F1Z5 • FSSAI: 11521034000123</div>
+          <div class="title">${BRAND.upperName}</div>
+          <div style="font-weight: bold; color: #15803d; font-size: 10px;">${BRAND.tagline.toUpperCase()}</div>
+          <div>${BRAND.fullAddress}</div>
+          ${(BRAND.gstin || BRAND.fssai) ? `<div>${[BRAND.gstin ? `GSTIN: ${BRAND.gstin}` : '', BRAND.fssai ? `FSSAI: ${BRAND.fssai}` : ''].filter(Boolean).join(' • ')}</div>` : ''}
           <div class="divider"></div>
           <div class="badge">END-OF-DAY Z-REPORT</div>
           <div style="font-size: 9.5px;">CASH DRAWER RECONCILIATION</div>
@@ -378,7 +379,7 @@ export default function SalesReport() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `Hotel_White_Bliss_GST_Sales_${startDate}_to_${endDate}.csv`);
+    link.setAttribute("download", `${BRAND.filePrefix}_GST_Sales_${startDate}_to_${endDate}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -938,7 +939,7 @@ export default function SalesReport() {
                         <div>
                           <h2 className="text-xl font-black">Daily Collection / Day End</h2>
                           <p className="text-xs text-gray-300 mt-1">
-                            Hotel White Bliss • {collectionData?.date || new Date().toLocaleDateString('en-IN')}
+                            {BRAND.name} • {collectionData?.date || new Date().toLocaleDateString('en-IN')}
                           </p>
                           {collectionData?.businessWindow && (
                             <p className="text-[11px] text-amber-300 mt-1 font-semibold">

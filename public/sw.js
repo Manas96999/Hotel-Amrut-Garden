@@ -1,4 +1,4 @@
-const CACHE_NAME = 'white-bliss-pwa-v1';
+const CACHE_NAME = 'hotel-pos-pwa-v1';
 const PRECACHE_ASSETS = [
   '/',
   '/manifest.json',
