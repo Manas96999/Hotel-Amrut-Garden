@@ -1,4 +1,5 @@
 "use client";
+import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu";
 
 import React, { useState, useEffect } from "react";
 import toast from "react-hot-toast";
