@@ -2044,7 +2044,7 @@ export default function PetpoojaPOSPage() {
 
                       return (
                         <div
-                          key={item.id}
+                          key={item._cartKey || item.id}
                           className={`p-2.5 sm:p-3 rounded-2xl border transition-all flex flex-col justify-between shadow-xs ${
                             inCartQty > 0
                               ? "bg-amber-50/80 border-[#A18D6D] ring-1 ring-[#A18D6D]"
