@@ -940,7 +940,7 @@ export function showManualReprintToast(
             : null
         )
       ),
-    { duration: 9000 }
+    { duration: 2000 }
   );
 }
 
@@ -1000,7 +1000,7 @@ export async function dispatchKitchenKotPrint(
         : settings.kitchenPrinter;
       toast.success(`KOT copies sent via ${settings.silentBridgeEnabled ? "QZ Tray" : "browser printing"} to ${targets}`, {
         icon: "🖨️",
-        duration: 2500,
+        duration: 1000,
       });
     }
     return { kitchenOk };
@@ -1010,7 +1010,7 @@ export async function dispatchKitchenKotPrint(
     const printerName = currentDestination === "kitchen" ? settings.kitchenPrinter : settings.billingPrinter;
     toast.error(
       `KOT ${currentDestination === "kitchen" ? "Kitchen" : "Billing Counter"} copy failed. Check printer "${printerName}": ${getErrorMessage(err)}`,
-      { duration: 6000 },
+      { duration: 1000 },
     );
     return { kitchenOk: currentDestination === "billing" && kitchenOk };
   }
@@ -1029,14 +1029,14 @@ export async function printFinalCustomerBill(
     await printViaQZTray(type, { type: "html", format: "plain", data: invoiceHtml });
     toast.success(`Final bill sent via QZ Tray to ${settings.billingPrinter}`, {
       icon: "🧾",
-      duration: 2500,
+      duration: 1000,
     });
     return "printed";
   } catch (err) {
     console.error("Final customer bill printing failed:", err);
     toast.error(
       `Bill was not sent to another printer. Check Billing Printer "${settings.billingPrinter}": ${getErrorMessage(err)}`,
-      { duration: 6000 },
+      { duration: 1000 },
     );
     return "failed";
   }
