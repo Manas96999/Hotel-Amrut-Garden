@@ -1,4 +1,5 @@
 "use client";
+import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu";
 
 import React, { useState, useEffect } from "react";
 import toast from "react-hot-toast";
@@ -318,12 +319,48 @@ export default function MenuBuilder() {
             </h1>
             <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Manage dishes, prices, and In-Stock / Sold-Out status.</p>
           </div>
-          <button 
-            onClick={() => openAddModal()}
-            className="w-full sm:w-auto bg-blue-600 text-white px-5 py-2.5 sm:py-3 rounded-xl font-bold hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2 shadow-sm text-sm"
-          >
-            <Plus size={18}/> Add New Dish
-          </button>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <button
+              onClick={async () => {
+                const byName = new Map(
+                  DEFAULT_MENU_ITEMS.map((d: any) => [String(d.name || "").trim().toLowerCase(), Number(d.price)])
+                );
+                const toUpdate = items.filter((it: any) => {
+                  const target = byName.get(String(it.name || "").trim().toLowerCase());
+                  return target !== undefined && Number(it.price) !== target;
+                });
+                if (toUpdate.length === 0) {
+                  toast.success("All prices are already up to date!");
+                  return;
+                }
+                const loadingId = toast.loading(`Updating ${toUpdate.length} dish prices...`);
+                let updated = 0;
+                for (const it of toUpdate) {
+                  const target = byName.get(String(it.name || "").trim().toLowerCase())!;
+                  try {
+                    const res = await fetch("/api/admin/menu", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "update", id: it.id, data: { price: target, base_price: target } }),
+                    });
+                    if (res.ok) updated++;
+                  } catch {}
+                }
+                toast.dismiss(loadingId);
+                toast.success(`Synced ${updated} dish prices!`);
+                fetchMenu();
+              }}
+              className="w-full sm:w-auto bg-emerald-600 text-white px-4 py-2.5 sm:py-3 rounded-xl font-bold hover:bg-emerald-700 transition active:scale-95 flex items-center justify-center gap-2 shadow-sm text-sm"
+            >
+              Sync Default Prices
+            </button>
+            <button 
+              onClick={() => openAddModal()}
+              className="w-full sm:w-auto bg-blue-600 text-white px-5 py-2.5 sm:py-3 rounded-xl font-bold hover:bg-blue-700 transition active:scale-95 flex items-center justify-center gap-2 shadow-sm text-sm"
+            >
+              <Plus size={18}/> Add New Dish
+            </button>
+          </div>
         </div>
 
         {/* Search & Category Filter Tabs */}
