@@ -4,8 +4,8 @@ import { BRAND } from '@/lib/brand';
 export function GET() {
   return NextResponse.json(
     {
-      name: `${BRAND.shortName} Captain`,
-      short_name: `${BRAND.shortName} Captain`,
+      name: 'Amrut Captain',
+      short_name: 'Amrut Captain',
       description: `${BRAND.name} Waiter & Captain Ordering App`,
       start_url: '/captain',
       id: '/captain',

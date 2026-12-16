@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Bliss POS</string>
-    <string name="title_activity_main">Bliss POS</string>
-    <string name="package_name">com.hotelwhitebliss.pos</string>
-    <string name="custom_url_scheme">com.hotelwhitebliss.pos</string>
+    <string name="app_name">Amrut POS</string>
+    <string name="title_activity_main">Amrut POS</string>
+    <string name="package_name">com.hotelamrutgarden.pos</string>
+    <string name="custom_url_scheme">com.hotelamrutgarden.pos</string>
 </resources>

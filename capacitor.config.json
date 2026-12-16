@@ -1,10 +1,10 @@
 {
-  "appId": "com.hotelwhitebliss.pos",
-  "appName": "Bliss POS",
+  "appId": "com.hotelamrutgarden.pos",
+  "appName": "Amrut POS",
   "webDir": "public",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://food-qr-gilt.vercel.app/pos",
+    "url": "https://hotel-amrut-garden.vercel.app/pos",
     "cleartext": true
   },
   "android": {

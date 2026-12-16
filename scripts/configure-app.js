@@ -6,17 +6,17 @@ const target = (process.argv[2] || 'pos').toLowerCase();
 
 const configs = {
   pos: {
-    appId: 'com.hotelwhitebliss.pos',
-    appName: 'Bliss POS',
-    url: 'https://food-qr-gilt.vercel.app/pos',
-    scheme: 'com.hotelwhitebliss.pos',
+    appId: 'com.hotelamrutgarden.pos',
+    appName: 'Amrut POS',
+    url: 'https://hotel-amrut-garden.vercel.app/pos',
+    scheme: 'com.hotelamrutgarden.pos',
     iconSrc: 'icon-pos-512.png'
   },
   captain: {
-    appId: 'com.hotelwhitebliss.captain',
-    appName: 'Bliss Captain',
-    url: 'https://food-qr-gilt.vercel.app/captain',
-    scheme: 'com.hotelwhitebliss.captain',
+    appId: 'com.hotelamrutgarden.captain',
+    appName: 'Amrut Captain',
+    url: 'https://hotel-amrut-garden.vercel.app/captain',
+    scheme: 'com.hotelamrutgarden.captain',
     iconSrc: 'icon-captain-512.png'
   }
 };

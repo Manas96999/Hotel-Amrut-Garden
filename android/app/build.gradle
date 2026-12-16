@@ -4,7 +4,7 @@ android {
     namespace = "com.hotelwhitebliss.pos"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.hotelwhitebliss.pos"
+        applicationId "com.hotelamrutgarden.pos"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
