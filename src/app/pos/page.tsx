@@ -37,6 +37,7 @@ import {
 } from "@/lib/printerService";
 import { generateShortCode } from "@/lib/menuSource";
 import { getMenuNameChoices } from "@/lib/menuNameChoices";
+import { filterAndRankMenuItems } from "@/lib/menuSearch";
 
 const DEFAULT_CAPTAINS = [
   "Cashier Counter",
@@ -656,7 +657,7 @@ export default function PetpoojaPOSPage() {
         isVeg: d.isVeg !== false,
         short_code: d.short_code || generateShortCode(d.name),
       }));
-      setMenuItems(formatted);
+      setMenuItems(expandMenuChoices(formatted));
     }
   };
 
@@ -1796,29 +1797,12 @@ export default function PetpoojaPOSPage() {
 
   // Filtered Menu Items
   const normalizedSearch = searchQuery.trim().toLowerCase();
-  const exactShortCodeMatch = normalizedSearch
-    ? menuItems.find(item =>
-        String(item.short_code || "").toLowerCase() === normalizedSearch ||
-        String(item.short_code_2 || "").toLowerCase() === normalizedSearch
-      )
-    : undefined;
-  const filteredMenuItems = menuItems.filter(item => {
-    const matchesCategory = activeCategory === "ALL" || item.category === activeCategory;
-    const matchesSearch = !normalizedSearch ||
-      item.name.toLowerCase().includes(normalizedSearch) ||
-      String(item.short_code || "").toLowerCase().includes(normalizedSearch) ||
-      String(item.short_code_2 || "").toLowerCase().includes(normalizedSearch);
-    const matchesVeg = vegFilter === "ALL" 
-      ? true 
-      : vegFilter === "VEG" 
-      ? item.isVeg 
-      : !item.isVeg;
-    return (matchesCategory || exactShortCodeMatch?.id === item.id) && matchesSearch && matchesVeg;
-  }).sort((a, b) => {
-    const aExact = exactShortCodeMatch?.id === a.id ? 1 : 0;
-    const bExact = exactShortCodeMatch?.id === b.id ? 1 : 0;
-    return bExact - aExact;
-  });
+  const { exactShortCodeMatch, items: filteredMenuItems } = filterAndRankMenuItems(
+    menuItems,
+    activeCategory,
+    vegFilter,
+    normalizedSearch,
+  );
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
@@ -2654,13 +2638,13 @@ export default function PetpoojaPOSPage() {
                 {/* Dishes Grid */}
                 <div className="flex-1 p-2.5 sm:p-3.5 pb-24 lg:pb-3.5 overflow-y-auto">
                   <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-2.5">
-                    {filteredMenuItems.map(item => {
+                    {filteredMenuItems.map((item, idx) => {
                       const inCartQty = cart[item._cartKey || String(item.id)]?.qty || 0;
                       const nameChoices = getMenuNameChoices(item.name);
 
                       return (
                         <div
-                          key={item._cartKey || item.id}
+                          key={`${item._cartKey || item.id}-${idx}`}
                           className={`p-2.5 sm:p-3 rounded-2xl border transition-all flex flex-col justify-between shadow-xs ${
                             inCartQty > 0
                               ? "bg-amber-50/80 border-[#A18D6D] ring-1 ring-[#A18D6D]"

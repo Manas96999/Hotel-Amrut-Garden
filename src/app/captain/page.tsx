@@ -24,6 +24,7 @@ import { BRAND } from "@/lib/brand";
 import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu";
 import { generateShortCode } from "@/lib/menuSource";
 import { getMenuNameChoices } from "@/lib/menuNameChoices";
+import { filterAndRankMenuItems } from "@/lib/menuSearch";
 import {
   TableSection,
   DEFAULT_TABLE_SECTIONS,
@@ -621,32 +622,12 @@ export default function CaptainPortal() {
 
   // Filtered Menu Items (Category, Search Query & Veg/Non-Veg Toggle)
   const normalizedSearch = searchQuery.trim().toLowerCase();
-  const exactShortCodeMatch = normalizedSearch
-    ? menuItems.find(item =>
-        String(item.short_code || "").toLowerCase() === normalizedSearch ||
-        String(item.short_code_2 || "").toLowerCase() === normalizedSearch
-      )
-    : undefined;
-  const collapseRepeats = (s: string) => s.replace(/(.)\1+/g, '$1');
-  const filteredMenuItems = menuItems.filter(item => {
-    const matchesCategory = activeCategory === "ALL" || item.category === activeCategory;
-    const itemNameLower = String(item.name || "").toLowerCase();
-    const matchesSearch = !normalizedSearch ||
-      itemNameLower.includes(normalizedSearch) ||
-      collapseRepeats(itemNameLower).includes(collapseRepeats(normalizedSearch)) ||
-      String(item.short_code || "").toLowerCase().includes(normalizedSearch) ||
-      String(item.short_code_2 || "").toLowerCase().includes(normalizedSearch);
-    const matchesVeg = vegFilter === "ALL" 
-      ? true 
-      : vegFilter === "VEG" 
-      ? item.isVeg === true 
-      : item.isVeg === false;
-    return (matchesCategory || exactShortCodeMatch?.id === item.id) && matchesSearch && matchesVeg;
-  }).sort((a, b) => {
-    const aExact = exactShortCodeMatch?.id === a.id ? 1 : 0;
-    const bExact = exactShortCodeMatch?.id === b.id ? 1 : 0;
-    return bExact - aExact;
-  });
+  const { exactShortCodeMatch, items: filteredMenuItems } = filterAndRankMenuItems(
+    menuItems,
+    activeCategory,
+    vegFilter,
+    normalizedSearch,
+  );
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
