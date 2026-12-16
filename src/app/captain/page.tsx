@@ -442,7 +442,8 @@ export default function CaptainPortal() {
       name: c.item.name,
       price: c.item.price,
       qty: c.qty,
-      image: null
+      image: null,
+      ...(c.item?.note && String(c.item.note).trim() ? { note: String(c.item.note).trim() } : {}),
     }));
 
     if (cookingNotes.trim()) {
