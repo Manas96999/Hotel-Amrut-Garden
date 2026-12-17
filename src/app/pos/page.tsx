@@ -509,13 +509,13 @@ export default function PetpoojaPOSPage() {
           if (billingSeenRef.current) {
             for (const o of json.orders) {
               if (o.status === 'billing' && !billingSeenRef.current.has(String(o.id))) {
+                toast(`Table ${o.table_number} requested the Bill!`, {
+                  icon: "🔔",
+                  duration: 1500,
+                  style: { background: "#ea580c", color: "#fff", fontWeight: "bold" }
+                });
                 if (audioEnabledRef.current && audioRef.current) {
                   audioRef.current.play().catch(() => {});
-                  toast(`Table ${o.table_number} requested the Bill!`, {
-                    icon: "🔔",
-                    duration: 1000,
-                    style: { background: "#ea580c", color: "#fff", fontWeight: "bold" }
-                  });
                 }
                 break;
               }

@@ -485,6 +485,40 @@ export default function CaptainPortal() {
       }
 
       const orderNumber = data.orderNumber || Math.floor(1000 + Math.random() * 9000);
+      const currentTableGroup = tableGroups[selectedTable];
+      const isRunningTable = Boolean(currentTableGroup && currentTableGroup.orders.length > 0);
+
+      if (data.order?.id !== undefined && data.order?.id !== null) {
+        const staffPin = typeof window !== 'undefined' ? (sessionStorage.getItem('wb_station_pin') || '') : '';
+        fetch('/api/print-queue', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(staffPin ? { 'x-staff-pin': staffPin } : {}),
+          },
+          body: JSON.stringify({
+            action: 'enqueue',
+            kind: 'kot',
+            orderId: String(data.order.id),
+            kotOrderId: String(data.order.id),
+            kotPayload: {
+              orderNumber,
+              tableNumber: selectedTable,
+              captain: selectedCaptain,
+              notes: cookingNotes.trim(),
+              timestamp: data.order.created_at || new Date().toISOString(),
+              returnPath: '/captain',
+              kotType: isRunningTable ? 'running' : 'normal',
+              items: cartItems.map((c) => ({
+                name: c.item.name,
+                qty: c.qty,
+                price: c.item.price,
+                ...(c.item?.note && String(c.item.note).trim() ? { note: String(c.item.note).trim() } : {}),
+              })),
+            },
+          }),
+        }).catch(() => {});
+      }
 
       toast.success(`KOT #${orderNumber} Punched for ${getCaptainTableLabel(selectedTable)}!`, {
         icon: "🚀",
