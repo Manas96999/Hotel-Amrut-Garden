@@ -7,6 +7,7 @@ export interface PrinterSettings {
   billingPrinter: string;
   silentBridgeEnabled: boolean;
   printKotAtBillingCounter: boolean;
+  skipLocalPopups?: boolean;
 }
 
 export type PrintType = "kot" | "bill";
@@ -19,6 +20,7 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   billingPrinter: "Billing_Printer",
   silentBridgeEnabled: false,
   printKotAtBillingCounter: true,
+  skipLocalPopups: false,
 };
 
 const STORAGE_KEY = "wb_printer_settings";
@@ -180,6 +182,7 @@ export function loadPrinterSettings(): PrinterSettings {
         DEFAULT_PRINTER_SETTINGS.billingPrinter,
       silentBridgeEnabled: Boolean(parsed.silentBridgeEnabled),
       printKotAtBillingCounter: parsed.printKotAtBillingCounter !== false,
+      skipLocalPopups: Boolean(parsed.skipLocalPopups),
     };
   } catch {
     return { ...DEFAULT_PRINTER_SETTINGS };
@@ -192,6 +195,7 @@ export function savePrinterSettings(settings: PrinterSettings): PrinterSettings 
     billingPrinter: settings.billingPrinter.trim() || DEFAULT_PRINTER_SETTINGS.billingPrinter,
     silentBridgeEnabled: Boolean(settings.silentBridgeEnabled),
     printKotAtBillingCounter: settings.printKotAtBillingCounter !== false,
+    skipLocalPopups: Boolean(settings.skipLocalPopups),
   };
   if (typeof window !== "undefined") {
     try {
@@ -955,9 +959,14 @@ export async function dispatchKitchenKotPrint(
   orderId: string | number,
 ): Promise<{ kitchenOk: boolean; duplicate?: boolean }> {
   const settings = loadPrinterSettings();
+  const printId = String(orderId);
+  if (settings.skipLocalPopups && !settings.silentBridgeEnabled) {
+    if (claimKotPrint(printId)) completeKotPrint(printId);
+    return { kitchenOk: true };
+  }
+
   const kitchenHtml = buildKitchenKotHtml(payload);
   const billingHtml = buildBillingKotHtml(payload);
-  const printId = String(orderId);
   const samePhysicalPrinter = settings.kitchenPrinter.trim().toLowerCase() === settings.billingPrinter.trim().toLowerCase();
   const billingCopyRequired = settings.printKotAtBillingCounter && !samePhysicalPrinter;
 
@@ -1009,13 +1018,12 @@ export async function dispatchKitchenKotPrint(
     }
     return { kitchenOk };
   } catch (err) {
-    markKotPrintFailed(printId);
-    console.error(`KOT ${currentDestination} copy printing failed:`, err);
-    const printerName = currentDestination === "kitchen" ? settings.kitchenPrinter : settings.billingPrinter;
-    toast.error(
-      `KOT ${currentDestination === "kitchen" ? "Kitchen" : "Billing Counter"} copy failed. Check printer "${printerName}": ${getErrorMessage(err)}`,
-      { duration: 1000 },
-    );
+    if (!settings.silentBridgeEnabled && (kitchenOk || /popup/i.test(getErrorMessage(err)))) {
+      completeKotPrint(printId);
+    } else {
+      markKotPrintFailed(printId);
+    }
+    console.warn(`KOT ${currentDestination} copy printing skipped/failed:`, err);
     return { kitchenOk: currentDestination === "billing" && kitchenOk };
   }
 }
@@ -1025,6 +1033,7 @@ export async function printFinalCustomerBill(
   invoiceHtml: string,
 ): Promise<"printed" | "manual" | "failed"> {
   const settings = loadPrinterSettings();
+  if (settings.skipLocalPopups && !settings.silentBridgeEnabled) return "printed";
   if (!settings.silentBridgeEnabled) return "manual";
 
   try {
