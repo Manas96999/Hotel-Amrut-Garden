@@ -1062,20 +1062,19 @@ export async function dispatchKitchenKotPrint(
   const billingCopyRequired = settings.printKotAtBillingCounter && !samePhysicalPrinter;
 
   if (settings.remotePrintViaPc) {
-    const kotType = payload.kotType || "normal";
     const isExplicitReprint = /^(REPRINT-|MOD-|REMOTE-)/i.test(printId);
     const isReprintId = /^REPRINT-/i.test(printId);
     if (!isReprintId && !claimKotPrint(printId)) {
       return { kitchenOk: true, duplicate: true };
     }
 
-    // For normal new-order KOTs, pass the order ID itself as kotOrderId so it
-    // deduplicates cleanly with Main PC's printIncomingOrderKot via claimKotPrint.
-    // For running/modified/reprints, mint a unique kotOrderId so repeated updates never skip.
-    const uniqueKotOrderId =
-      kotType === "normal" && !isExplicitReprint
-        ? printId
-        : `REMOTE-${printId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    // For new DB orders (both 'normal' and 'running' where printId is the DB order.id),
+    // pass printId itself as kotOrderId so Main PC's processRemotePrintQueue and
+    // printIncomingOrderKot deduplicate via claimKotPrint(order.id). Only explicit
+    // modifications/reprints (MOD-/REPRINT-/REMOTE-) need a fresh timestamped kotOrderId.
+    const uniqueKotOrderId = !isExplicitReprint
+      ? printId
+      : `REMOTE-${printId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const queued = await enqueueRemotePrintJob({
       kind: "kot",
       orderId: printId,
