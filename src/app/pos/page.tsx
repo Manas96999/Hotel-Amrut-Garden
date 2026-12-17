@@ -338,11 +338,16 @@ export default function PetpoojaPOSPage() {
     fetchSettledOrders();
     fetchMenu();
 
-    // 3-second resilient polling so billing desk live table statuses sync smoothly
+    // Resilient polling so Main PC billing desk catches incoming KOTs & queue jobs even in background tabs
     const pollInterval = setInterval(() => {
-      if (!document.hidden) fetchOrders();
+      fetchOrders();
     }, 8000);
     const settledInterval = setInterval(() => { if (!document.hidden) fetchSettledOrders(); }, 30000);
+    const handleWakeSync = () => {
+      if (!document.hidden) fetchOrders();
+    };
+    window.addEventListener('focus', handleWakeSync);
+    document.addEventListener('visibilitychange', handleWakeSync);
 
     // Fetch dynamic captains roster from admin API
     fetch("/api/admin/captains")
@@ -368,6 +373,8 @@ export default function PetpoojaPOSPage() {
     return () => {
       clearInterval(pollInterval);
       clearInterval(settledInterval);
+      window.removeEventListener('focus', handleWakeSync);
+      document.removeEventListener('visibilitychange', handleWakeSync);
     };
   }, []);
 

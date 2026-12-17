@@ -1095,16 +1095,18 @@ export async function dispatchKitchenKotPrint(
   }
 
   if (!claimKotPrint(printId)) {
-    return { kitchenOk: true, duplicate: true };
+    const existingState = readKotPrintTracker()[printId]?.state;
+    return { kitchenOk: existingState !== "failed", duplicate: true };
   }
 
   const previous = readKotPrintTracker()[printId];
   let kitchenOk = Boolean(previous?.kitchenPrinted);
   let billingOk = Boolean(previous?.billingPrinted) || !billingCopyRequired;
-  let currentDestination: "kitchen" | "billing" = kitchenOk ? "billing" : "kitchen";
+  let kitchenError: unknown = null;
+  let billingError: unknown = null;
 
-  try {
-    if (!settings.silentBridgeEnabled && !settings.remotePrintViaPc && billingCopyRequired) {
+  if (!settings.silentBridgeEnabled && !settings.remotePrintViaPc && billingCopyRequired) {
+    try {
       const combinedHtml = buildCombinedDualKotHtml(kitchenHtml, billingHtml, payload.returnPath || "/pos");
       if (!openBrowserPrintWindow(combinedHtml)) {
         throw new Error("Please allow popups to print Kitchen & Billing KOT");
@@ -1113,9 +1115,12 @@ export async function dispatchKitchenKotPrint(
       markKotDestinationPrinted(printId, "billing");
       kitchenOk = true;
       billingOk = true;
-    } else {
-      if (!kitchenOk) {
-        currentDestination = "kitchen";
+    } catch (err) {
+      kitchenError = err;
+    }
+  } else {
+    if (!kitchenOk) {
+      try {
         if (settings.silentBridgeEnabled) {
           await printViaQZTray(type, buildKitchenEscPosText(payload), "kitchen");
         } else if (!openBrowserPrintWindow(kitchenHtml)) {
@@ -1123,10 +1128,13 @@ export async function dispatchKitchenKotPrint(
         }
         markKotDestinationPrinted(printId, "kitchen");
         kitchenOk = true;
+      } catch (err) {
+        kitchenError = err;
       }
+    }
 
-      if (billingCopyRequired && !billingOk) {
-        currentDestination = "billing";
+    if (billingCopyRequired && !billingOk) {
+      try {
         if (settings.silentBridgeEnabled) {
           await printViaQZTray(type, buildBillingEscPosText(payload), "billing");
         } else if (!openBrowserPrintWindow(billingHtml)) {
@@ -1134,34 +1142,44 @@ export async function dispatchKitchenKotPrint(
         }
         markKotDestinationPrinted(printId, "billing");
         billingOk = true;
-      } else if (!billingOk) {
-        // Same physical printer or the optional counter copy is disabled.
-        markKotDestinationPrinted(printId, "billing");
-        billingOk = true;
+      } catch (err) {
+        billingError = err;
       }
+    } else if (!billingOk) {
+      // Same physical printer or the optional counter copy is disabled.
+      markKotDestinationPrinted(printId, "billing");
+      billingOk = true;
     }
-
-    if (kitchenOk && billingOk) {
-      completeKotPrint(printId);
-      const targets = billingCopyRequired
-        ? `${settings.kitchenPrinter} and ${settings.billingPrinter}`
-        : settings.kitchenPrinter;
-      toast.success(`KOT copies sent via ${settings.silentBridgeEnabled ? "QZ Tray" : "browser printing"} to ${targets}`, {
-        icon: "🖨️",
-        duration: 1000,
-      });
-    }
-    return { kitchenOk };
-  } catch (err) {
-    markKotPrintFailed(printId);
-    console.error(`KOT ${currentDestination} copy printing failed:`, err);
-    const printerName = currentDestination === "kitchen" ? settings.kitchenPrinter : settings.billingPrinter;
-    toast.error(
-      `KOT ${currentDestination === "kitchen" ? "Kitchen" : "Billing Counter"} copy failed. Check printer "${printerName}": ${getErrorMessage(err)}`,
-      { duration: 1000 },
-    );
-    return { kitchenOk: currentDestination === "billing" && kitchenOk };
   }
+
+  if (kitchenOk && billingOk) {
+    completeKotPrint(printId);
+    const targets = billingCopyRequired
+      ? `${settings.kitchenPrinter} and ${settings.billingPrinter}`
+      : settings.kitchenPrinter;
+    toast.success(`KOT copies sent via ${settings.silentBridgeEnabled ? "QZ Tray" : "browser printing"} to ${targets}`, {
+      icon: "🖨️",
+      duration: 1000,
+    });
+    return { kitchenOk: true };
+  }
+
+  markKotPrintFailed(printId);
+  if (kitchenError) {
+    console.error("KOT kitchen copy printing failed:", kitchenError);
+    toast.error(
+      `KOT Kitchen copy failed. Check printer "${settings.kitchenPrinter}": ${getErrorMessage(kitchenError)}`,
+      { duration: 2000 },
+    );
+  }
+  if (billingError) {
+    console.error("KOT billing copy printing failed:", billingError);
+    toast.error(
+      `KOT Billing Counter copy failed. Check printer "${settings.billingPrinter}": ${getErrorMessage(billingError)}`,
+      { duration: 2000 },
+    );
+  }
+  return { kitchenOk: false };
 }
 
 export async function printFinalCustomerBill(
