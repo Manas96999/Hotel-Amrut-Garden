@@ -30,6 +30,7 @@ import {
   clearPosKotIntent,
   dispatchKitchenKotPrint,
   hasPosKotIntent,
+  loadPrinterSettings,
   printFinalCustomerBill,
   registerPosKotIntent,
   shouldAttemptKotPrint,
@@ -372,6 +373,60 @@ export default function PetpoojaPOSPage() {
 
   const billingSeenRef = React.useRef<Set<string> | null>(null);
   const kotSeenRef = React.useRef<Set<string> | null>(null);
+  const processingRemotePrintRef = React.useRef(false);
+
+  const processRemotePrintQueue = async () => {
+    if (processingRemotePrintRef.current) return;
+    const printerSettings = loadPrinterSettings();
+    if (!printerSettings.silentBridgeEnabled || printerSettings.remotePrintViaPc) return;
+
+    processingRemotePrintRef.current = true;
+    try {
+      const res = await fetch("/api/print-queue", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+      for (const pendingJob of jobs) {
+        if (!pendingJob?.id) continue;
+        try {
+          const claimRes = await fetch("/api/print-queue", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "claim", id: pendingJob.id }),
+          });
+          if (!claimRes.ok) continue;
+          const claimJson = await claimRes.json().catch(() => null);
+          if (!claimJson?.claimed || !claimJson?.job) continue;
+
+          const job = claimJson.job;
+          let ok = false;
+          if (job.kind === "kot" && job.kotPayload) {
+            const kotRes = await dispatchKitchenKotPrint(job.kotPayload, "kot", String(job.id));
+            ok = Boolean(kotRes.kitchenOk);
+          } else if (job.kind === "bill" && typeof job.invoiceHtml === "string" && job.invoiceHtml.trim()) {
+            const billRes = await printFinalCustomerBill("bill", job.invoiceHtml);
+            ok = billRes === "printed";
+          }
+
+          await fetch("/api/print-queue", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: ok ? "done" : "fail", id: job.id }),
+          }).catch(() => {});
+        } catch {
+          await fetch("/api/print-queue", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "fail", id: pendingJob.id }),
+          }).catch(() => {});
+        }
+      }
+    } catch {
+      // Non-blocking: never interrupt regular POS order polling or printing
+    } finally {
+      processingRemotePrintRef.current = false;
+    }
+  };
 
   const printIncomingOrderKot = (order: any) => {
     let items: any[] = [];
@@ -410,6 +465,7 @@ export default function PetpoojaPOSPage() {
   };
 
   const fetchOrders = async () => {
+    void processRemotePrintQueue();
     try {
       const res = await fetch("/api/orders?status=received,pending,preparing,ready,served,billing&limit=300", { cache: 'no-store' });
       if (res.ok) {

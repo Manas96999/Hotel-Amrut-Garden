@@ -93,7 +93,12 @@ export function PrinterSettingsPanel({ onSaved }: { onSaved?: (settings: Printer
           <button
             type="button"
             onClick={() => {
-              const next = { ...settings, silentBridgeEnabled: !settings.silentBridgeEnabled };
+              const nextEnabled = !settings.silentBridgeEnabled;
+              const next = {
+                ...settings,
+                silentBridgeEnabled: nextEnabled,
+                ...(nextEnabled ? { remotePrintViaPc: false } : {}),
+              };
               setSettings(next);
               savePrinterSettings(next);
             }}
@@ -166,6 +171,50 @@ export function PrinterSettingsPanel({ onSaved }: { onSaved?: (settings: Printer
             </div>
           </div>
         )}
+      </section>
+
+      {/* Remote Mode — Print via Main PC (for Tablet / Phone POS without local printer) */}
+      <section className="bg-white rounded-2xl border border-[#e8e1d6] p-4 sm:p-5 shadow-2xs">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Monitor size={16} className="text-blue-600 shrink-0" />
+              <h3 className="font-bold text-gray-900 text-sm sm:text-base">
+                Remote Mode — Print via Main PC
+              </h3>
+            </div>
+            <p className="text-xs sm:text-sm text-gray-500">
+              {settings.remotePrintViaPc
+                ? "ON (Tablet / Secondary Browser): Never opens local Save-as-PDF popups; sends Modified/Running KOTs & Bills to the Main PC's QZ Tray printers."
+                : "OFF (Main Billing PC): Prints directly on this computer via QZ Tray or browser preview."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const nextRemote = !settings.remotePrintViaPc;
+              const next = {
+                ...settings,
+                remotePrintViaPc: nextRemote,
+                ...(nextRemote ? { silentBridgeEnabled: false } : {}),
+              };
+              setSettings(next);
+              savePrinterSettings(next);
+            }}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+              settings.remotePrintViaPc ? "bg-blue-600" : "bg-gray-300"
+            }`}
+            role="switch"
+            aria-checked={settings.remotePrintViaPc}
+            aria-label="Remote Mode — Print via Main PC"
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                settings.remotePrintViaPc ? "translate-x-5" : "translate-x-0"
+              }`}
+            />
+          </button>
+        </div>
       </section>
 
       {/* Optional Billing Counter copy of every KOT */}

@@ -7,6 +7,7 @@ export interface PrinterSettings {
   billingPrinter: string;
   silentBridgeEnabled: boolean;
   printKotAtBillingCounter: boolean;
+  remotePrintViaPc: boolean;
 }
 
 export type PrintType = "kot" | "bill";
@@ -19,6 +20,7 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   billingPrinter: "Billing_Printer",
   silentBridgeEnabled: false,
   printKotAtBillingCounter: true,
+  remotePrintViaPc: false,
 };
 
 const STORAGE_KEY = "wb_printer_settings";
@@ -180,6 +182,7 @@ export function loadPrinterSettings(): PrinterSettings {
         DEFAULT_PRINTER_SETTINGS.billingPrinter,
       silentBridgeEnabled: Boolean(parsed.silentBridgeEnabled),
       printKotAtBillingCounter: parsed.printKotAtBillingCounter !== false,
+      remotePrintViaPc: Boolean(parsed.remotePrintViaPc),
     };
   } catch {
     return { ...DEFAULT_PRINTER_SETTINGS };
@@ -192,6 +195,7 @@ export function savePrinterSettings(settings: PrinterSettings): PrinterSettings 
     billingPrinter: settings.billingPrinter.trim() || DEFAULT_PRINTER_SETTINGS.billingPrinter,
     silentBridgeEnabled: Boolean(settings.silentBridgeEnabled),
     printKotAtBillingCounter: settings.printKotAtBillingCounter !== false,
+    remotePrintViaPc: Boolean(settings.remotePrintViaPc),
   };
   if (typeof window !== "undefined") {
     try {
@@ -877,6 +881,75 @@ export function openBrowserPrintWindow(html: string): boolean {
   return true;
 }
 
+function extractBodyInner(html: string): string {
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const inner = bodyMatch ? bodyMatch[1] : html;
+  return inner.replace(/<script[\s\S]*?<\/script>/gi, "").trim();
+}
+
+function buildCombinedDualKotHtml(kitchenHtml: string, billingHtml: string, returnPath = "/pos"): string {
+  const styleMatch = kitchenHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  const baseStyle = styleMatch ? styleMatch[1] : "";
+  const kitchenBody = extractBodyInner(kitchenHtml);
+  const billingBody = extractBodyInner(billingHtml).replace(/<div class="no-print"[\s\S]*?<\/script>/i, "");
+  // Strip the redundant top sticky toolbar from the 2nd page (billing copy) if present
+  const cleanBillingBody = billingBody.replace(/<div class="no-print"[\s\S]*?<\/button>\s*<\/div>/i, "");
+
+  return `<!DOCTYPE html>
+<html>
+  <head>
+    <title>Kitchen &amp; Billing KOT</title>
+    <style>
+      ${baseStyle}
+      .kot-page-break { page-break-after: always; break-after: page; height: 1px; margin: 10px 0; }
+    </style>
+  </head>
+  <body>
+    <div>${kitchenBody}</div>
+    <div class="kot-page-break"></div>
+    <div>${cleanBillingBody}</div>
+    <script>
+      function handleBackOrClose() {
+        try { if (window.opener && !window.opener.closed) { window.close(); return; } } catch(e) {}
+        try { window.close(); } catch(e) {}
+        setTimeout(function() {
+          if (window.history.length > 1) { window.history.back(); }
+          else { window.location.href = '${escapeHtml(returnPath)}'; }
+        }, 100);
+      }
+      window.onload = function() {
+        window.focus();
+        setTimeout(function() { try { window.print(); } catch(e) {} }, 250);
+      };
+      window.onafterprint = function() {
+        if (window.opener) {
+          setTimeout(function() { try { window.close(); } catch(e) {} }, 400);
+        }
+      };
+    </script>
+  </body>
+</html>`;
+}
+
+async function enqueueRemotePrintJob(body: {
+  kind: "kot" | "bill";
+  orderId?: string | number;
+  kotPayload?: KotPayload;
+  invoiceHtml?: string;
+}): Promise<boolean> {
+  try {
+    const res = await fetch("/api/print-queue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "enqueue", ...body }),
+    });
+    const json = await res.json().catch(() => null);
+    return Boolean(res.ok && json?.success);
+  } catch {
+    return false;
+  }
+}
+
 export function showManualReprintToast(
   message: string,
   kitchenHtml: string,
@@ -961,6 +1034,35 @@ export async function dispatchKitchenKotPrint(
   const samePhysicalPrinter = settings.kitchenPrinter.trim().toLowerCase() === settings.billingPrinter.trim().toLowerCase();
   const billingCopyRequired = settings.printKotAtBillingCounter && !samePhysicalPrinter;
 
+  if (settings.remotePrintViaPc) {
+    const kotType = payload.kotType || "normal";
+    // Normal KOTs on new 'received' orders are already auto-printed by the Main PC's
+    // fetchOrders -> printIncomingOrderKot pipeline; avoid duplicate queue jobs.
+    if (kotType === "normal") {
+      if (claimKotPrint(printId)) completeKotPrint(printId);
+      toast.success("Sent to Main PC printer", { icon: "🖨️", duration: 1000 });
+      return { kitchenOk: true };
+    }
+
+    if (!claimKotPrint(printId)) {
+      return { kitchenOk: true, duplicate: true };
+    }
+
+    const queued = await enqueueRemotePrintJob({
+      kind: "kot",
+      orderId: printId,
+      kotPayload: payload,
+    });
+    if (queued) {
+      completeKotPrint(printId);
+      toast.success("Sent to Main PC printer", { icon: "🖨️", duration: 1000 });
+      return { kitchenOk: true };
+    }
+    markKotPrintFailed(printId);
+    toast.error("Failed to send KOT to Main PC printer", { duration: 1000 });
+    return { kitchenOk: false };
+  }
+
   if (!claimKotPrint(printId)) {
     return { kitchenOk: true, duplicate: true };
   }
@@ -971,30 +1073,41 @@ export async function dispatchKitchenKotPrint(
   let currentDestination: "kitchen" | "billing" = kitchenOk ? "billing" : "kitchen";
 
   try {
-    if (!kitchenOk) {
-      currentDestination = "kitchen";
-      if (settings.silentBridgeEnabled) {
-        await printViaQZTray(type, buildKitchenEscPosText(payload), "kitchen");
-      } else if (!openBrowserPrintWindow(kitchenHtml)) {
-        throw new Error("Please allow popups to print Kitchen KOT");
+    if (!settings.silentBridgeEnabled && !settings.remotePrintViaPc && billingCopyRequired) {
+      const combinedHtml = buildCombinedDualKotHtml(kitchenHtml, billingHtml, payload.returnPath || "/pos");
+      if (!openBrowserPrintWindow(combinedHtml)) {
+        throw new Error("Please allow popups to print Kitchen & Billing KOT");
       }
       markKotDestinationPrinted(printId, "kitchen");
+      markKotDestinationPrinted(printId, "billing");
       kitchenOk = true;
-    }
-
-    if (billingCopyRequired && !billingOk) {
-      currentDestination = "billing";
-      if (settings.silentBridgeEnabled) {
-        await printViaQZTray(type, buildBillingEscPosText(payload), "billing");
-      } else if (!openBrowserPrintWindow(billingHtml)) {
-        throw new Error("Please allow popups to print Billing Counter KOT");
+      billingOk = true;
+    } else {
+      if (!kitchenOk) {
+        currentDestination = "kitchen";
+        if (settings.silentBridgeEnabled) {
+          await printViaQZTray(type, buildKitchenEscPosText(payload), "kitchen");
+        } else if (!openBrowserPrintWindow(kitchenHtml)) {
+          throw new Error("Please allow popups to print Kitchen KOT");
+        }
+        markKotDestinationPrinted(printId, "kitchen");
+        kitchenOk = true;
       }
-      markKotDestinationPrinted(printId, "billing");
-      billingOk = true;
-    } else if (!billingOk) {
-      // Same physical printer or the optional counter copy is disabled.
-      markKotDestinationPrinted(printId, "billing");
-      billingOk = true;
+
+      if (billingCopyRequired && !billingOk) {
+        currentDestination = "billing";
+        if (settings.silentBridgeEnabled) {
+          await printViaQZTray(type, buildBillingEscPosText(payload), "billing");
+        } else if (!openBrowserPrintWindow(billingHtml)) {
+          throw new Error("Please allow popups to print Billing Counter KOT");
+        }
+        markKotDestinationPrinted(printId, "billing");
+        billingOk = true;
+      } else if (!billingOk) {
+        // Same physical printer or the optional counter copy is disabled.
+        markKotDestinationPrinted(printId, "billing");
+        billingOk = true;
+      }
     }
 
     if (kitchenOk && billingOk) {
@@ -1023,8 +1136,21 @@ export async function dispatchKitchenKotPrint(
 export async function printFinalCustomerBill(
   type: "bill",
   invoiceHtml: string,
-): Promise<"printed" | "manual" | "failed"> {
+): Promise<"printed" | "manual" | "remote" | "failed"> {
   const settings = loadPrinterSettings();
+  if (settings.remotePrintViaPc) {
+    const queued = await enqueueRemotePrintJob({ kind: "bill", invoiceHtml });
+    if (queued) {
+      toast.success("Sent to Main PC printer", {
+        icon: "🧾",
+        duration: 1000,
+      });
+      return "remote";
+    }
+    toast.error("Failed to send bill to Main PC printer", { duration: 1000 });
+    return "failed";
+  }
+
   if (!settings.silentBridgeEnabled) return "manual";
 
   try {
