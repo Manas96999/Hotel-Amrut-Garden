@@ -1064,20 +1064,18 @@ export async function dispatchKitchenKotPrint(
   if (settings.remotePrintViaPc) {
     const kotType = payload.kotType || "normal";
     const isExplicitReprint = /^(REPRINT-|MOD-|REMOTE-)/i.test(printId);
-    // Normal KOTs on new 'received' orders are already auto-printed by the Main PC's
-    // fetchOrders -> printIncomingOrderKot pipeline; avoid duplicate queue jobs.
-    if (kotType === "normal" && !isExplicitReprint) {
-      if (claimKotPrint(printId)) completeKotPrint(printId);
-      toast.success("Sent to Main PC printer", { icon: "🖨️", duration: 1000 });
-      return { kitchenOk: true };
-    }
-
     const isReprintId = /^REPRINT-/i.test(printId);
     if (!isReprintId && !claimKotPrint(printId)) {
       return { kitchenOk: true, duplicate: true };
     }
 
-    const uniqueKotOrderId = `REMOTE-${printId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    // For normal new-order KOTs, pass the order ID itself as kotOrderId so it
+    // deduplicates cleanly with Main PC's printIncomingOrderKot via claimKotPrint.
+    // For running/modified/reprints, mint a unique kotOrderId so repeated updates never skip.
+    const uniqueKotOrderId =
+      kotType === "normal" && !isExplicitReprint
+        ? printId
+        : `REMOTE-${printId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const queued = await enqueueRemotePrintJob({
       kind: "kot",
       orderId: printId,
@@ -1090,7 +1088,7 @@ export async function dispatchKitchenKotPrint(
       return { kitchenOk: true };
     }
     if (!isReprintId) markKotPrintFailed(printId);
-    toast.error("Failed to send KOT to Main PC printer", { duration: 1000 });
+    toast.error("Failed to send KOT to Main PC printer", { duration: 4000 });
     return { kitchenOk: false };
   }
 
@@ -1169,14 +1167,14 @@ export async function dispatchKitchenKotPrint(
     console.error("KOT kitchen copy printing failed:", kitchenError);
     toast.error(
       `KOT Kitchen copy failed. Check printer "${settings.kitchenPrinter}": ${getErrorMessage(kitchenError)}`,
-      { duration: 2000 },
+      { duration: 5000 },
     );
   }
   if (billingError) {
     console.error("KOT billing copy printing failed:", billingError);
     toast.error(
       `KOT Billing Counter copy failed. Check printer "${settings.billingPrinter}": ${getErrorMessage(billingError)}`,
-      { duration: 2000 },
+      { duration: 5000 },
     );
   }
   return { kitchenOk: false };
