@@ -224,9 +224,6 @@ export async function POST(req: Request) {
     const foodItems = billableItems.filter((item: any) => item && !['NOTE', 'SETTLEMENT_INFO', 'PAYMENT_METHOD', 'CUSTOMER_INFO', 'RESERVATION_DETAILS', 'DUE_PAYMENT'].includes(String(item.id)));
     const subtotal = Math.round(foodItems.reduce((sum: number, item: any) => sum + Math.max(0, Number(item.price) || 0) * Math.max(0, Number(item.qty ?? item.quantity ?? 1) || 0), 0));
     const net = Math.max(0, subtotal - Math.min(subtotal, discount));
-    if (!await isOwnerAuthorized(req) && subtotal > 0 && discount * 100 > subtotal * 20) {
-      return errorResponse(new Error('Discount above 20% needs owner approval'), 403);
-    }
     const billing = await loadBilling();
     const ac = body.acCharge === false ? 0 : acAmount(net, billing);
     const gst = Math.round((net + ac) * 0.05);

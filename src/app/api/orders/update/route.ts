@@ -32,8 +32,6 @@ const META_ITEM_IDS = new Set(['NOTE', 'SETTLEMENT_INFO', 'PAYMENT_METHOD', 'CUS
 const GST_RATE = 0.05;
 const SERVICE_CHARGE_RATE = 0.05;
 const DB_TIMEOUT_MS = 8000;
-// Staff may give up to this much discount; more needs the owner (logged-in owner session)
-const STAFF_MAX_DISCOUNT_PCT = 20;
 
 function parseItems(raw: unknown): any[] {
   try {
@@ -284,7 +282,6 @@ export async function POST(req: Request) {
       }
 
       const subtotal = Math.round(foodSubtotal(cleanItems));
-      const discountable = Math.round(discountableSubtotal(cleanItems));
       const requestedDiscount = editSettledBill.discount !== undefined
         ? Number(editSettledBill.discount)
         : Number(existingSInfo?.discount ?? 0);
@@ -300,10 +297,6 @@ export async function POST(req: Request) {
       const cleanServiceCharge = applyScFlag ? Math.round(subtotal * SERVICE_CHARGE_RATE) : 0;
       const baseGrand = subtotal + cleanAc + gst + cleanServiceCharge;
       const cleanDiscount = Math.min(baseGrand, Math.max(0, Math.round(Number.isFinite(requestedDiscount) ? requestedDiscount : 0)));
-      const prevDiscount = Number(existingSInfo?.discount ?? 0);
-      if (!isOwner && cleanDiscount > prevDiscount && discountable > 0 && cleanDiscount * 100 > discountable * STAFF_MAX_DISCOUNT_PCT) {
-        return fail(`Discount above ${STAFF_MAX_DISCOUNT_PCT}% needs owner approval.`, 403);
-      }
       const net = Math.max(0, subtotal - cleanDiscount);
       const grandTotal = Math.max(0, baseGrand - cleanDiscount);
 
@@ -505,10 +498,6 @@ export async function POST(req: Request) {
         cleanDiscount = Math.min(baseGrand, Math.max(0, Math.round(Number(discount) || 0)));
         grandTotal = Math.max(0, baseGrand - cleanDiscount);
         net = Math.max(0, subtotal - cleanDiscount);
-      }
-
-      if (!isOwner && discountable > 0 && cleanDiscount * 100 > discountable * STAFF_MAX_DISCOUNT_PCT) {
-        return fail(`Discount above ${STAFF_MAX_DISCOUNT_PCT}% needs owner approval. Ask the owner to log in or apply it.`, 403);
       }
 
       let cleanSplitCash: number | undefined;
