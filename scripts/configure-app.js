@@ -18,12 +18,19 @@ const configs = {
     url: 'https://hotel-amrut-garden.vercel.app/captain',
     scheme: 'com.hotelamrutgarden.captain',
     iconSrc: 'icon-captain-512.png'
+  },
+  admin: {
+    appId: 'com.hotelamrutgarden.admin',
+    appName: 'Amrut Admin',
+    url: 'https://hotel-amrut-garden.vercel.app/admin',
+    scheme: 'com.hotelamrutgarden.admin',
+    iconSrc: 'icon-admin-512.png'
   }
 };
 
 const cfg = configs[target];
 if (!cfg) {
-  console.error(`Unknown target: ${target}. Use 'pos' or 'captain'.`);
+  console.error(`Unknown target: ${target}. Use 'pos', 'captain', or 'admin'.`);
   process.exit(1);
 }
 

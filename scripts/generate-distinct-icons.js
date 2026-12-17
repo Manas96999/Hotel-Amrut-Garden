@@ -136,30 +136,110 @@ function createPosSvg(size) {
   </svg>`;
 }
 
+// 3. ADMIN ICON SVG GENERATOR (Deep Emerald Charcoal & Luxury Gold)
+function createAdminSvg(size) {
+  const radius = Math.round(size * 0.22);
+  return `
+  <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="adminBg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#052e16" />
+        <stop offset="50%" stop-color="#14532d" />
+        <stop offset="100%" stop-color="#02180c" />
+      </linearGradient>
+      <linearGradient id="adminGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fef08a" />
+        <stop offset="45%" stop-color="#fbbf24" />
+        <stop offset="100%" stop-color="#d97706" />
+      </linearGradient>
+      <linearGradient id="adminPill" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#b45309" />
+        <stop offset="100%" stop-color="#f59e0b" />
+      </linearGradient>
+    </defs>
+
+    <!-- App Icon Background -->
+    <rect width="${size}" height="${size}" rx="${radius}" fill="url(#adminBg)" />
+
+    <!-- Gold border -->
+    <rect x="${Math.round(size * 0.03)}" y="${Math.round(size * 0.03)}" 
+          width="${size - Math.round(size * 0.06)}" height="${size - Math.round(size * 0.06)}" 
+          rx="${Math.max(0, radius - Math.round(size * 0.03))}" 
+          fill="none" stroke="url(#adminGoldGrad)" stroke-width="${Math.max(2, Math.round(size * 0.015))}" opacity="0.75" />
+
+    <!-- Crown Symbol (Top) -->
+    <g transform="translate(${size / 2}, ${size * 0.24})">
+      <polygon points="0,${-size * 0.08} ${size * 0.04},${-size * 0.03} ${size * 0.09},${-size * 0.06} ${size * 0.06},${size * 0.02} ${size * 0.08},${size * 0.07} 0,${size * 0.05} ${-size * 0.08},${size * 0.07} ${-size * 0.06},${size * 0.02} ${-size * 0.09},${-size * 0.06} ${-size * 0.04},${-size * 0.03}" 
+               fill="#fef08a" />
+    </g>
+
+    <!-- Main Title: ADMIN -->
+    <text x="${size / 2}" y="${size * 0.53}" 
+          font-family="system-ui, -apple-system, sans-serif" 
+          font-size="${size * 0.20}" 
+          font-weight="900" 
+          letter-spacing="${size * 0.015}" 
+          fill="url(#adminGoldGrad)" 
+          text-anchor="middle" 
+          dominant-baseline="central">ADMIN</text>
+
+    <!-- Subtitle Pill: OWNER APP -->
+    <g transform="translate(${size / 2}, ${size * 0.74})">
+      <rect x="${-size * 0.34}" y="${-size * 0.065}" width="${size * 0.68}" height="${size * 0.13}" rx="${size * 0.065}" fill="url(#adminPill)" />
+      <text x="0" y="${size * 0.005}" 
+            font-family="system-ui, -apple-system, sans-serif" 
+            font-size="${size * 0.062}" 
+            font-weight="800" 
+            letter-spacing="${size * 0.018}" 
+            fill="#ffffff" 
+            text-anchor="middle" 
+            dominant-baseline="central">OWNER APP</text>
+    </g>
+  </svg>`;
+}
+
 async function run() {
+  const onlyAdmin = process.argv.includes('--only-admin');
   const sizes = [180, 192, 512];
 
   for (const size of sizes) {
-    // Generate Captain Icons
-    const captSvg = createCaptainSvg(size);
-    const captPath = size === 180 
-      ? path.join(iconsDir, 'apple-touch-icon-captain.png')
-      : path.join(iconsDir, `icon-captain-${size}.png`);
-    await sharp(Buffer.from(captSvg)).resize(size, size).png().toFile(captPath);
-    console.log(`Generated: ${captPath}`);
+    if (!onlyAdmin) {
+      // Generate Captain Icons
+      const captSvg = createCaptainSvg(size);
+      const captPath = size === 180 
+        ? path.join(iconsDir, 'apple-touch-icon-captain.png')
+        : path.join(iconsDir, `icon-captain-${size}.png`);
+      await sharp(Buffer.from(captSvg)).resize(size, size).png().toFile(captPath);
+      console.log(`Generated: ${captPath}`);
 
-    // Generate POS Icons
-    const posSvg = createPosSvg(size);
-    const posPath = size === 180 
-      ? path.join(iconsDir, 'apple-touch-icon-pos.png')
-      : path.join(iconsDir, `icon-pos-${size}.png`);
-    await sharp(Buffer.from(posSvg)).resize(size, size).png().toFile(posPath);
-    console.log(`Generated: ${posPath}`);
+      // Generate POS Icons
+      const posSvg = createPosSvg(size);
+      const posPath = size === 180 
+        ? path.join(iconsDir, 'apple-touch-icon-pos.png')
+        : path.join(iconsDir, `icon-pos-${size}.png`);
+      await sharp(Buffer.from(posSvg)).resize(size, size).png().toFile(posPath);
+      console.log(`Generated: ${posPath}`);
+    }
+
+    // Generate Admin / Owner Icons
+    const adminSvg = createAdminSvg(size);
+    const adminPath = size === 180
+      ? path.join(iconsDir, 'apple-touch-icon-admin.png')
+      : path.join(iconsDir, `icon-admin-${size}.png`);
+    const ownerPath = size === 180
+      ? path.join(iconsDir, 'apple-touch-icon-owner.png')
+      : path.join(iconsDir, `icon-owner-${size}.png`);
+    await sharp(Buffer.from(adminSvg)).resize(size, size).png().toFile(adminPath);
+    fs.copyFileSync(adminPath, ownerPath);
+    console.log(`Generated: ${adminPath} & ${ownerPath}`);
   }
 
   // Also copy 180 to public root for convenient fallback
-  fs.copyFileSync(path.join(iconsDir, 'apple-touch-icon-captain.png'), path.join(__dirname, '..', 'public', 'apple-touch-icon-captain.png'));
-  fs.copyFileSync(path.join(iconsDir, 'apple-touch-icon-pos.png'), path.join(__dirname, '..', 'public', 'apple-touch-icon-pos.png'));
+  if (!onlyAdmin) {
+    fs.copyFileSync(path.join(iconsDir, 'apple-touch-icon-captain.png'), path.join(__dirname, '..', 'public', 'apple-touch-icon-captain.png'));
+    fs.copyFileSync(path.join(iconsDir, 'apple-touch-icon-pos.png'), path.join(__dirname, '..', 'public', 'apple-touch-icon-pos.png'));
+  }
+  fs.copyFileSync(path.join(iconsDir, 'apple-touch-icon-admin.png'), path.join(__dirname, '..', 'public', 'apple-touch-icon-admin.png'));
 
   console.log('\n🎉 ALL DISTINCT ICONS GENERATED SUCCESSFULLY!\n');
 }
