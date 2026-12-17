@@ -12,7 +12,12 @@ export interface PrinterSettings {
 export type PrintType = "kot" | "bill";
 type QzPrintData =
   | string
-  | { type: "html"; format: "plain"; data: string };
+  | {
+      type: "html";
+      format: "plain";
+      data: string;
+      options?: { pageWidth?: number; pageHeight?: number };
+    };
 
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   kitchenPrinter: "Kitchen_Printer",
@@ -344,11 +349,32 @@ export async function printViaQZTray(
       );
     }
 
-    const config = qz.configs.create(foundPrinter);
+    const isHtmlPrint = typeof printData === "object" && printData !== null && printData.type === "html";
+    const config = isHtmlPrint
+      ? qz.configs.create(foundPrinter, {
+          units: "mm",
+          margins: 0,
+          scaleContent: true,
+          rasterize: true,
+          colorType: "blackwhite",
+          density: 203,
+          fallbackDensity: 203,
+          interpolation: "nearest-neighbor",
+        })
+      : qz.configs.create(foundPrinter);
+    const payloadToPrint = isHtmlPrint
+      ? {
+          ...printData,
+          options: {
+            pageWidth: 72,
+            ...(printData.options || {}),
+          },
+        }
+      : printData;
     console.info(
       `[PRINT ROUTING] type=${type === "kot" ? "KOT" : "BILL"} -> ${foundPrinter}`,
     );
-    await qz.print(config, [printData]);
+    await qz.print(config, [payloadToPrint]);
   } catch (err) {
     console.error("QZ Tray printing failed:", err);
     throw err;
