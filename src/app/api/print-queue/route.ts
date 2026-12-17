@@ -16,6 +16,7 @@ export interface PrintQueueJob {
   id: string;
   kind: 'kot' | 'bill';
   orderId?: string;
+  kotOrderId?: string;
   kotPayload?: any;
   invoiceHtml?: string;
   status: 'pending' | 'claimed' | 'done';
@@ -94,11 +95,17 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, message: 'Missing invoiceHtml' }, { status: 400 });
       }
 
+      const jobId = `PR-${now}-${Math.random().toString(36).slice(2, 7)}`;
       const job: PrintQueueJob = {
-        id: `PR-${now}-${Math.random().toString(36).slice(2, 7)}`,
+        id: jobId,
         kind,
         ...(body?.orderId !== undefined && body?.orderId !== null ? { orderId: String(body.orderId) } : {}),
-        ...(kind === 'kot' ? { kotPayload: body.kotPayload } : {}),
+        ...(kind === 'kot'
+          ? {
+              kotOrderId: body?.kotOrderId ? String(body.kotOrderId) : `REMOTE-${jobId}`,
+              kotPayload: body.kotPayload,
+            }
+          : {}),
         ...(kind === 'bill' ? { invoiceHtml: body.invoiceHtml } : {}),
         status: 'pending',
         createdAt: now,

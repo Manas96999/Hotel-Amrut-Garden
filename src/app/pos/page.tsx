@@ -401,7 +401,8 @@ export default function PetpoojaPOSPage() {
           const job = claimJson.job;
           let ok = false;
           if (job.kind === "kot" && job.kotPayload) {
-            const kotRes = await dispatchKitchenKotPrint(job.kotPayload, "kot", String(job.id));
+            const uniqueKotOrderId = String(job.kotOrderId || `REMOTE-${job.id}`);
+            const kotRes = await dispatchKitchenKotPrint(job.kotPayload, "kot", uniqueKotOrderId);
             ok = Boolean(kotRes.kitchenOk);
           } else if (job.kind === "bill" && typeof job.invoiceHtml === "string" && job.invoiceHtml.trim()) {
             const billRes = await printFinalCustomerBill("bill", job.invoiceHtml);

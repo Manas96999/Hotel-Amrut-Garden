@@ -934,6 +934,7 @@ function buildCombinedDualKotHtml(kitchenHtml: string, billingHtml: string, retu
 async function enqueueRemotePrintJob(body: {
   kind: "kot" | "bill";
   orderId?: string | number;
+  kotOrderId?: string | number;
   kotPayload?: KotPayload;
   invoiceHtml?: string;
 }): Promise<boolean> {
@@ -1036,29 +1037,33 @@ export async function dispatchKitchenKotPrint(
 
   if (settings.remotePrintViaPc) {
     const kotType = payload.kotType || "normal";
+    const isExplicitReprint = /^(REPRINT-|MOD-|REMOTE-)/i.test(printId);
     // Normal KOTs on new 'received' orders are already auto-printed by the Main PC's
     // fetchOrders -> printIncomingOrderKot pipeline; avoid duplicate queue jobs.
-    if (kotType === "normal") {
+    if (kotType === "normal" && !isExplicitReprint) {
       if (claimKotPrint(printId)) completeKotPrint(printId);
       toast.success("Sent to Main PC printer", { icon: "🖨️", duration: 1000 });
       return { kitchenOk: true };
     }
 
-    if (!claimKotPrint(printId)) {
+    const isReprintId = /^REPRINT-/i.test(printId);
+    if (!isReprintId && !claimKotPrint(printId)) {
       return { kitchenOk: true, duplicate: true };
     }
 
+    const uniqueKotOrderId = `REMOTE-${printId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const queued = await enqueueRemotePrintJob({
       kind: "kot",
       orderId: printId,
+      kotOrderId: uniqueKotOrderId,
       kotPayload: payload,
     });
     if (queued) {
-      completeKotPrint(printId);
+      if (!isReprintId) completeKotPrint(printId);
       toast.success("Sent to Main PC printer", { icon: "🖨️", duration: 1000 });
       return { kitchenOk: true };
     }
-    markKotPrintFailed(printId);
+    if (!isReprintId) markKotPrintFailed(printId);
     toast.error("Failed to send KOT to Main PC printer", { duration: 1000 });
     return { kitchenOk: false };
   }
