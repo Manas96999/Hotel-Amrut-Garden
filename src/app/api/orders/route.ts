@@ -241,9 +241,18 @@ export async function POST(req: Request) {
       throw new Error(`Order insert failed: ${insertError?.message || 'no row returned'}`);
     }
 
-    // 7. After the response is sent: instant screen refresh + stock deduction (not on the guest's critical path)
+    // 7. Broadcast live ping immediately (capped at 300ms so a slow channel never stalls checkout)
+    const pingPromise = broadcastPing('orders', {
+      table: cleanTableNumber,
+      event: initialStatus === 'awaiting_approval' ? 'approval' : 'new',
+    }).catch((pingErr: any) => {
+      console.error('[live] broadcastPing failed:', pingErr?.message || pingErr);
+    });
+    await Promise.race([pingPromise, new Promise((resolve) => setTimeout(resolve, 300))]);
+
+    // 8. After the response is sent: ensure ping settles + stock deduction (not on the guest's critical path)
     after(async () => {
-      await broadcastPing('orders', { table: cleanTableNumber, event: initialStatus === 'awaiting_approval' ? 'approval' : 'new' });
+      await pingPromise;
       if (initialStatus === 'received') {
         try {
           await mutateInventory(() => depleteStockForOrderItems(orderNumber, validatedItems));

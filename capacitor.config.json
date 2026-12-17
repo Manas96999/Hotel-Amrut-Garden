@@ -1,7 +1,7 @@
 {
   "appId": "com.hotelamrutgarden.pos",
   "appName": "Amrut POS",
-  "webDir": "public",
+  "webDir": "capacitor-web",
   "bundledWebRuntime": false,
   "server": {
     "url": "https://hotel-amrut-garden.vercel.app/pos",

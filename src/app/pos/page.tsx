@@ -337,11 +337,16 @@ export default function PetpoojaPOSPage() {
     fetchSettledOrders();
     fetchMenu();
 
-    // 3-second resilient polling so billing desk live table statuses sync smoothly
+    // 2.5-second resilient polling + wake sync so billing desk live table statuses sync smoothly
     const pollInterval = setInterval(() => {
       if (!document.hidden) fetchOrders();
-    }, 8000);
+    }, 2500);
     const settledInterval = setInterval(() => { if (!document.hidden) fetchSettledOrders(); }, 30000);
+    const handleWakeSync = () => {
+      if (!document.hidden) fetchOrders();
+    };
+    window.addEventListener("focus", handleWakeSync);
+    document.addEventListener("visibilitychange", handleWakeSync);
 
     // Fetch dynamic captains roster from admin API
     fetch("/api/admin/captains")
@@ -367,6 +372,8 @@ export default function PetpoojaPOSPage() {
     return () => {
       clearInterval(pollInterval);
       clearInterval(settledInterval);
+      window.removeEventListener("focus", handleWakeSync);
+      document.removeEventListener("visibilitychange", handleWakeSync);
     };
   }, []);
 
@@ -472,7 +479,14 @@ export default function PetpoojaPOSPage() {
     setLoading(false);
   };
 
-  useLive((kind) => { if (kind !== 'alerts') { fetchOrders(); fetchSettledOrders(); } });
+  useLive((kind, payload) => {
+    if (kind !== 'alerts') {
+      fetchOrders();
+      if (payload?.event !== 'new' && payload?.event !== 'approval') {
+        fetchSettledOrders();
+      }
+    }
+  });
 
   const fetchSettledOrders = async () => {
     try {
