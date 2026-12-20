@@ -267,8 +267,14 @@ export default function PetpoojaPOSPage() {
     const channel = channelOverride || selectedChannel;
     const prefix = channel === 'SWIGGY' ? 'Swiggy' : channel === 'ZOMATO' ? 'Zomato' : 'Takeaway';
     const cleanId = (customId ?? onlineOrderId).trim();
-    const rand = Math.floor(100 + Math.random() * 900);
-    const token = cleanId ? `#${cleanId}` : String(rand);
+    let token = cleanId ? `#${cleanId}` : String(Math.floor(100 + Math.random() * 900));
+    if (!cleanId) {
+      let attempts = 0;
+      while (tableGroups[`${prefix}-${token}`] && attempts < 25) {
+        token = String(Math.floor(100 + Math.random() * 900));
+        attempts += 1;
+      }
+    }
     const tableId = `${prefix}-${token}`;
 
     setSelectedTable(tableId);
@@ -1504,7 +1510,7 @@ export default function PetpoojaPOSPage() {
         <head>
           <title>Bill - ${location}</title>
           <style>
-            @page { margin: 0; size: 80mm auto; }
+            @page { margin: 0; size: ${isDelivery ? '72mm auto' : '80mm auto'}; }
             * { box-sizing: border-box; }
             html, body { width: 100%; max-width: 100%; overflow-x: hidden; background: #fff; }
             @media print {
@@ -1514,11 +1520,11 @@ export default function PetpoojaPOSPage() {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, monospace;
               color: #000;
               font-weight: 700;
-              width: 70mm;
+              width: ${isDelivery ? '100%' : '70mm'};
               max-width: 100%;
-              margin: 0 auto;
-              padding: 2mm 2mm;
-              font-size: 13px;
+              margin: ${isDelivery ? '0' : '0 auto'};
+              padding: ${isDelivery ? '1.5mm 2mm' : '2mm 2mm'};
+              font-size: ${isDelivery ? '15px' : '13px'};
               line-height: 1.38;
               overflow: hidden;
             }
@@ -1527,20 +1533,20 @@ export default function PetpoojaPOSPage() {
             .text-left { text-align: left; }
             .bold { font-weight: 900; }
             .divider { border-bottom: 1.5px dashed #000; margin: 7px 0; }
-            .header-title { font-size: 18px; font-weight: 900; letter-spacing: 0.4px; margin: 0 0 3px 0; color: #000; }
-            .header-sub { font-size: 11px; font-weight: 700; color: #000; margin: 1.5px 0; line-height: 1.28; }
-            .meta-grid { width: 100%; font-size: 12px; font-weight: 700; color: #000; margin: 4px 0; }
+            .header-title { font-size: ${isDelivery ? '21px' : '18px'}; font-weight: 900; letter-spacing: 0.4px; margin: 0 0 3px 0; color: #000; }
+            .header-sub { font-size: ${isDelivery ? '12.5px' : '11px'}; font-weight: 700; color: #000; margin: 1.5px 0; line-height: 1.28; }
+            .meta-grid { width: 100%; font-size: ${isDelivery ? '13.5px' : '12px'}; font-weight: 700; color: #000; margin: 4px 0; }
             .meta-grid td { padding: 2px 0; color: #000; }
-            .items-table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; font-weight: 700; color: #000; margin: 4px 0; }
-            .items-table th { font-size: 11.5px; font-weight: 900; text-transform: uppercase; padding: 4px 0; border-top: 1.5px dashed #000; border-bottom: 1.5px dashed #000; color: #000; }
+            .items-table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: ${isDelivery ? '13.5px' : '12px'}; font-weight: 700; color: #000; margin: 4px 0; }
+            .items-table th { font-size: ${isDelivery ? '13px' : '11.5px'}; font-weight: 900; text-transform: uppercase; padding: 4px 0; border-top: 1.5px dashed #000; border-bottom: 1.5px dashed #000; color: #000; }
             .items-table th, .items-table td { overflow-wrap: anywhere; }
             .items-table th:not(:first-child), .items-table td:not(:first-child) { white-space: nowrap; }
             .calc-row, .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 2mm; width: 100%; padding: 2px 0; color: #000; }
-            .calc-row { font-size: 12px; font-weight: 700; }
+            .calc-row { font-size: ${isDelivery ? '13.5px' : '12px'}; font-weight: 700; }
             .calc-row > :last-child, .total-row > :last-child { text-align: right; white-space: nowrap; }
             .calc-row > :first-child, .total-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
-            .total-row { font-size: 15.5px; font-weight: 900; padding: 4px 0; }
-            .footer-text { font-size: 12.5px; font-weight: 900; margin: 6px 0 2px 0; color: #000; }
+            .total-row { font-size: ${isDelivery ? '17.5px' : '15.5px'}; font-weight: 900; padding: 4px 0; }
+            .footer-text { font-size: ${isDelivery ? '14px' : '12.5px'}; font-weight: 900; margin: 6px 0 2px 0; color: #000; }
           </style>
         </head>
         <body>
@@ -1551,7 +1557,7 @@ export default function PetpoojaPOSPage() {
             <div class="header-sub">Contact: ${escapeHtml(BRAND.phone)}</div>
           </div>
           <div class="divider"></div>
-          <div class="text-center bold" style="font-size: 13px; letter-spacing: 1.5px; margin: 2px 0;">TAX INVOICE</div>
+          <div class="text-center bold" style="font-size: ${isDelivery ? '15px' : '13px'}; letter-spacing: 1.5px; margin: 2px 0;">TAX INVOICE</div>
           <div class="divider"></div>
           <table class="meta-grid">
             <tr><td class="text-left" style="width:35%;">Date</td><td class="text-right bold">${formattedDate}</td></tr>
@@ -1893,6 +1899,11 @@ export default function PetpoojaPOSPage() {
       serviceCharge,
       grandTotal
     );
+
+    if (/^(Takeaway|Swiggy|Zomato)/i.test(tableNum)) {
+      setSelectedTable(null);
+      setActiveView('tables');
+    }
   };
 
   const shortcutHandlersRef = React.useRef({
@@ -1990,12 +2001,8 @@ export default function PetpoojaPOSPage() {
           </button>
           <button
             onClick={() => {
-              if (activeView === 'quick_bill' && selectedTable) {
-                setActiveView('quick_bill');
-              } else {
-                setSelectedChannel('TAKEAWAY');
-                setIsDeliveryChannelModalOpen(true);
-              }
+              setSelectedChannel('TAKEAWAY');
+              setIsDeliveryChannelModalOpen(true);
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${
               activeView === 'quick_bill' ? "bg-white text-gray-900 shadow font-extrabold" : "text-gray-300 hover:text-white"
@@ -2108,12 +2115,8 @@ export default function PetpoojaPOSPage() {
         </button>
         <button
           onClick={() => {
-            if (activeView === 'quick_bill' && selectedTable) {
-              setActiveView('quick_bill');
-            } else {
-              setSelectedChannel('TAKEAWAY');
-              setIsDeliveryChannelModalOpen(true);
-            }
+            setSelectedChannel('TAKEAWAY');
+            setIsDeliveryChannelModalOpen(true);
           }}
           className={`py-1.5 px-0.5 rounded-lg text-center transition truncate ${activeView === 'quick_bill' ? "bg-white text-gray-900 shadow-xs font-extrabold" : "hover:text-white"}`}
         >
