@@ -711,6 +711,60 @@ export default function SalesReport() {
               </div>
             </div>
 
+            {/* Monthly / Range Daily Breakdown AreaChart (Dark Blue Petpooja Theme) */}
+            {dailyChartData.length > 0 && (
+              <div className="bg-gradient-to-br from-[#062a5b] via-[#083873] to-[#0b4b96] text-white p-5 sm:p-6 rounded-2xl shadow-lg border border-blue-900/40 mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-4">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-sky-200/80">
+                      TOTAL SALES ({startDate} → {endDate})
+                    </p>
+                    <div className="flex items-baseline gap-2.5 mt-1">
+                      <span className="text-2xl sm:text-3xl font-black text-white">
+                        ₹{totalRevenue.toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-xs font-semibold text-sky-200/90">
+                        {totalOrders} Orders
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-sky-200/75">
+                    Hover or drag across dates for Dine-in / Takeaway / Delivery
+                  </p>
+                </div>
+                <div className="h-[260px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={dailyChartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="salesMonthGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.12)" />
+                      <XAxis dataKey="dayLabel" tick={{ fontSize: 11, fill: '#93c5fd' }} axisLine={false} tickLine={false} />
+                      <YAxis
+                        tick={{ fontSize: 11, fill: '#93c5fd' }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(v) => `${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                      />
+                      <Tooltip content={<MonthChartTooltip />} />
+                      <Area
+                        type="monotone"
+                        dataKey="total"
+                        stroke="#38bdf8"
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#salesMonthGrad)"
+                        activeDot={{ r: 5, fill: '#38bdf8', stroke: '#fff', strokeWidth: 2 }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
             {/* Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
@@ -757,51 +811,6 @@ export default function SalesReport() {
                 </p>
               </div>
             </div>
-
-            {/* Monthly / Range Daily Breakdown AreaChart */}
-            {dailyChartData.length > 0 && (
-              <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div>
-                    <h2 className="text-base font-bold text-gray-900">Daily Revenue Trend ({startDate} to {endDate})</h2>
-                    <p className="text-xs text-gray-500">Hover or drag across any date for Dine In, Take Away &amp; Delivery breakdown</p>
-                  </div>
-                  <div className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 px-3 py-1 rounded-full self-start sm:self-auto">
-                    Total: ₹{totalRevenue.toLocaleString('en-IN')}
-                  </div>
-                </div>
-                <div className="h-[260px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={dailyChartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="salesMonthGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#2563eb" stopOpacity={0.35} />
-                          <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                      <XAxis dataKey="dayLabel" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                      <YAxis
-                        tick={{ fontSize: 11, fill: '#64748b' }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
-                      />
-                      <Tooltip content={<MonthChartTooltip />} />
-                      <Area
-                        type="monotone"
-                        dataKey="total"
-                        stroke="#2563eb"
-                        strokeWidth={2.5}
-                        fillOpacity={1}
-                        fill="url(#salesMonthGrad)"
-                        activeDot={{ r: 5, fill: '#1d4ed8', stroke: '#fff', strokeWidth: 2 }}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            )}
 
             {/* Data Table */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
