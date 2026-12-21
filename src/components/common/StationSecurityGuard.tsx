@@ -56,8 +56,14 @@ export default function StationSecurityGuard({
     return () => window.removeEventListener("wb_lock_station", onLockEvent);
   }, [handleLock]);
 
+  const station: "pos" | "captain" | "staff" = /pos|cashier/i.test(stationName)
+    ? "pos"
+    : /captain/i.test(stationName)
+      ? "captain"
+      : "staff";
+
   const handleSubmit = useCallback(async (code: string): Promise<PinResult> => {
-    const result = await staffLoginRequest(code);
+    const result = await staffLoginRequest(code, station);
     if (result.ok) {
       sessionStorage.setItem("wb_station_unlocked", "true");
       setTimeout(() => {
@@ -66,7 +72,7 @@ export default function StationSecurityGuard({
       }, 450); // let the green "Unlocked" state show first
     }
     return result;
-  }, [stationName]);
+  }, [station, stationName]);
 
   if (!mounted) {
     return (

@@ -248,6 +248,11 @@ export default function PetpoojaPOSPage() {
   const [adminPinInput, setAdminPinInput] = useState("");
   const [adminPinError, setAdminPinError] = useState("");
 
+  // Keyboard-only fast ordering refs & state
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const menuCardRefs = React.useRef<Array<HTMLDivElement | null>>([]);
+  const [highlightedMenuIndex, setHighlightedMenuIndex] = useState<number | null>(null);
+
   // Online & Delivery Channels (Takeaway / Swiggy / Zomato)
   const [isDeliveryChannelModalOpen, setIsDeliveryChannelModalOpen] = useState(false);
   const [selectedChannel, setSelectedChannel] = useState<'TAKEAWAY' | 'SWIGGY' | 'ZOMATO'>('TAKEAWAY');
@@ -784,7 +789,7 @@ export default function PetpoojaPOSPage() {
   // Cart operations
   const lastAddedCartKeyRef = React.useRef<string | null>(null);
 
-  const addToCart = (item: any) => {
+  const addToCart = (item: any, keepSearch = false) => {
     const sourceName = item.menuBaseName || item.name;
     const choices = getMenuNameChoices(sourceName);
     const selectedName = choices.length ? (item.name !== sourceName ? item.name : menuNameSelections[item.id]) : item.name;
@@ -795,7 +800,7 @@ export default function PetpoojaPOSPage() {
     const cartKey = item._cartKey || (choices.length ? `${item.id}::${selectedName}` : String(item.id));
     const selectedItem = { ...item, name: selectedName, menuBaseName: sourceName, _cartKey: cartKey };
     lastAddedCartKeyRef.current = cartKey;
-    setSearchQuery("");
+    if (!keepSearch) setSearchQuery("");
     setCart(prev => ({
       ...prev,
       [cartKey]: {
@@ -1824,7 +1829,31 @@ export default function PetpoojaPOSPage() {
     normalizedSearch,
   );
 
+  useEffect(() => {
+    setHighlightedMenuIndex((prev) => {
+      if (prev === null) return null;
+      if (!selectedTable && activeView !== 'quick_bill') return null;
+      if (filteredMenuItems.length === 0) return null;
+      return Math.min(prev, filteredMenuItems.length - 1);
+    });
+  }, [filteredMenuItems.length, selectedTable, activeView]);
+
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown") {
+      if (filteredMenuItems.length > 0) {
+        event.preventDefault();
+        setHighlightedMenuIndex(0);
+        searchInputRef.current?.blur();
+        menuCardRefs.current[0]?.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setSearchQuery("");
+      setHighlightedMenuIndex(null);
+      return;
+    }
     if (event.key !== "Enter") return;
     if (!normalizedSearch && lastAddedCartKeyRef.current && cart[lastAddedCartKeyRef.current]) {
       event.preventDefault();
@@ -1910,6 +1939,7 @@ export default function PetpoojaPOSPage() {
     punchKotPrint: () => {},
     printBill: () => {},
     repeatLastItem: () => {},
+    handleHighlightedMenuKey: (_e: KeyboardEvent): boolean => false,
   });
   shortcutHandlersRef.current = {
     punchKotPrint: () => {
@@ -1928,6 +1958,58 @@ export default function PetpoojaPOSPage() {
         addToCart(cart[key].item);
       }
     },
+    handleHighlightedMenuKey: (e: KeyboardEvent): boolean => {
+      if (highlightedMenuIndex === null || filteredMenuItems.length === 0) return false;
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const nextIdx = Math.min(filteredMenuItems.length - 1, highlightedMenuIndex + 1);
+        setHighlightedMenuIndex(nextIdx);
+        menuCardRefs.current[nextIdx]?.scrollIntoView({ block: "nearest" });
+        return true;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (highlightedMenuIndex === 0) {
+          setHighlightedMenuIndex(null);
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        } else {
+          const prevIdx = highlightedMenuIndex - 1;
+          setHighlightedMenuIndex(prevIdx);
+          menuCardRefs.current[prevIdx]?.scrollIntoView({ block: "nearest" });
+        }
+        return true;
+      }
+      if (e.key === "Enter" && !e.repeat) {
+        e.preventDefault();
+        const item = filteredMenuItems[highlightedMenuIndex];
+        if (item) addToCart(item, true);
+        return true;
+      }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const item = filteredMenuItems[highlightedMenuIndex];
+        if (item) addToCart(item, true);
+        return true;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const item = filteredMenuItems[highlightedMenuIndex];
+        if (item) removeFromCart(item.id, item.name);
+        return true;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setHighlightedMenuIndex(null);
+        setSearchQuery("");
+        searchInputRef.current?.focus();
+        return true;
+      }
+      return false;
+    },
   };
 
   useEffect(() => {
@@ -1943,6 +2025,9 @@ export default function PetpoojaPOSPage() {
         e.preventDefault();
         e.stopPropagation();
         shortcutHandlersRef.current.printBill();
+        return;
+      }
+      if (shortcutHandlersRef.current.handleHighlightedMenuKey(e)) {
         return;
       }
       if (e.key !== "Enter" || e.repeat) return;
@@ -2593,11 +2678,13 @@ export default function PetpoojaPOSPage() {
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                       <input
+                        ref={searchInputRef}
                         type="text"
                         autoFocus
                         placeholder="Search dishes or short code (e.g. mb, bc)..."
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
+                        onFocus={() => setHighlightedMenuIndex(null)}
                         onKeyDown={handleSearchKeyDown}
                         className="w-full pl-8 pr-7 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-900 font-medium"
                       />
@@ -2662,10 +2749,13 @@ export default function PetpoojaPOSPage() {
                       return (
                         <div
                           key={`${item._cartKey || item.id}-${idx}`}
+                          ref={(el) => { menuCardRefs.current[idx] = el; }}
                           className={`p-2.5 sm:p-3 rounded-2xl border transition-all flex flex-col justify-between shadow-xs ${
-                            inCartQty > 0
-                              ? "bg-amber-50/80 border-[#A18D6D] ring-1 ring-[#A18D6D]"
-                              : "bg-white border-gray-200 hover:border-gray-300"
+                            highlightedMenuIndex === idx
+                              ? "bg-blue-50/70 border-blue-600 ring-2 ring-blue-600"
+                              : inCartQty > 0
+                                ? "bg-amber-50/80 border-[#A18D6D] ring-1 ring-[#A18D6D]"
+                                : "bg-white border-gray-200 hover:border-gray-300"
                           }`}
                         >
                           <div>
@@ -3702,6 +3792,7 @@ export default function PetpoojaPOSPage() {
                   <table className="w-full text-left text-xs min-w-[550px]">
                     <thead className="bg-gray-50 border-b text-gray-500 font-bold uppercase text-[10px]">
                       <tr>
+                        <th className="p-2.5">Serial No.</th>
                         <th className="p-2.5">Invoice #</th>
                         <th className="p-2.5">Table / Source</th>
                         <th className="p-2.5">Time</th>
@@ -3718,6 +3809,9 @@ export default function PetpoojaPOSPage() {
 
                         return (
                           <tr key={ord.id} className="hover:bg-gray-50 transition">
+                            <td className="p-2.5 font-mono font-bold text-gray-800">
+                              {fin.invoiceNo ? `#${fin.invoiceNo}` : '—'}
+                            </td>
                             <td className="p-2.5 font-mono font-bold text-gray-900">
                               #{ord.order_number || ord.id}
                               {ord.isDuePaymentEvent && (
@@ -3843,7 +3937,7 @@ export default function PetpoojaPOSPage() {
                       })}
                       {settledOrders.length === 0 && (
                         <tr>
-                          <td colSpan={7} className="p-8 text-center text-gray-400">
+                          <td colSpan={8} className="p-8 text-center text-gray-400">
                             No settled bills recorded for today yet.
                           </td>
                         </tr>
@@ -3852,7 +3946,7 @@ export default function PetpoojaPOSPage() {
                     {settledOrders.length > 0 && (
                       <tfoot className="bg-gray-50 border-t-2 border-gray-200 font-black text-xs text-gray-900">
                         <tr>
-                          <td colSpan={3} className="p-3 text-right uppercase tracking-wider text-gray-600">
+                          <td colSpan={4} className="p-3 text-right uppercase tracking-wider text-gray-600">
                             Total ({registerMetrics.totalBills} Bills)
                           </td>
                           <td className="p-3 font-mono text-emerald-700">₹{registerMetrics.totalGrandSales}</td>

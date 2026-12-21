@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Download, Calendar, Search, Filter, Moon, Receipt, Printer, AlertTriangle, CheckCircle2, ShieldAlert, FileText, ChevronRight, Calculator, X, RefreshCw } from "lucide-react";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import toast from "react-hot-toast";
 import { useBilling } from "@/lib/useBilling";
 import { DEFAULT_TABLE_SECTIONS, formatPosTableLabel, getSectionNameForTable } from "@/lib/tableConfig";
@@ -14,6 +15,57 @@ function toLocalDateString(d: Date): string {
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function monthRange(monthStr: string): { start: string; end: string } {
+  const [y, m] = monthStr.split('-').map(Number);
+  if (!y || !m) {
+    const now = new Date();
+    return {
+      start: toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1)),
+      end: toLocalDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+    };
+  }
+  return {
+    start: toLocalDateString(new Date(y, m - 1, 1)),
+    end: toLocalDateString(new Date(y, m, 0)),
+  };
+}
+
+function formatOrdinalDayMonth(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const mod100 = d % 100;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? 'th' : d % 10 === 1 ? 'st' : d % 10 === 2 ? 'nd' : d % 10 === 3 ? 'rd' : 'th';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${d}${suffix} ${months[m - 1] || ''}`;
+}
+
+function MonthChartTooltip({ active, payload }: { active?: boolean; payload?: any[] }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  return (
+    <div className="bg-gray-900 text-white rounded-xl px-3.5 py-2.5 shadow-xl border border-gray-700 text-xs space-y-1 min-w-[195px]">
+      <div className="font-black text-amber-300 border-b border-white/15 pb-1">{row.displayDate}</div>
+      <div className="flex justify-between gap-4">
+        <span className="text-gray-300">Dine In:</span>
+        <span className="font-mono font-bold">₹{Math.round(row.dineIn).toLocaleString('en-IN')}</span>
+      </div>
+      <div className="flex justify-between gap-4">
+        <span className="text-gray-300">Take Away:</span>
+        <span className="font-mono font-bold">₹{Math.round(row.takeAway).toLocaleString('en-IN')}</span>
+      </div>
+      <div className="flex justify-between gap-4">
+        <span className="text-gray-300">Delivery (Swiggy / Zomato):</span>
+        <span className="font-mono font-bold">₹{Math.round(row.delivery).toLocaleString('en-IN')}</span>
+      </div>
+      <div className="flex justify-between gap-4 border-t border-white/15 pt-1 font-black text-emerald-300">
+        <span>Total:</span>
+        <span className="font-mono">₹{Math.round(row.total).toLocaleString('en-IN')}</span>
+      </div>
+    </div>
+  );
 }
 
 export default function SalesReport() {
@@ -48,6 +100,9 @@ export default function SalesReport() {
   const [manualOtherTender, setManualOtherTender] = useState(0);
 
   // Date filters
+  const [filterMode, setFilterMode] = useState<'single' | 'range' | 'month'>('month');
+  const [singleDate, setSingleDate] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   
@@ -66,11 +121,14 @@ export default function SalesReport() {
   useEffect(() => {
     // Default to current month using local date representation
     const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    
-    setStartDate(toLocalDateString(firstDay));
-    setEndDate(toLocalDateString(lastDay));
+    const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const { start, end } = monthRange(monthStr);
+    const todayStr = toLocalDateString(now);
+
+    setSelectedMonth(monthStr);
+    setSingleDate(todayStr);
+    setStartDate(start);
+    setEndDate(end);
   }, []);
 
   useEffect(() => {
@@ -357,6 +415,50 @@ export default function SalesReport() {
     }
   };
 
+  const dailyChartData = useMemo(() => {
+    if (!startDate || !endDate || startDate > endDate) return [];
+    const [sy, sm, sd] = startDate.split('-').map(Number);
+    const [ey, em, ed] = endDate.split('-').map(Number);
+    if (!sy || !sm || !sd || !ey || !em || !ed) return [];
+
+    const dayMap = new Map<string, { dateKey: string; dayLabel: string; displayDate: string; dineIn: number; takeAway: number; delivery: number; total: number }>();
+    const cursor = new Date(sy, sm - 1, sd);
+    const last = new Date(ey, em - 1, ed);
+    let guard = 0;
+    while (cursor <= last && guard < 366) {
+      const key = toLocalDateString(cursor);
+      dayMap.set(key, {
+        dateKey: key,
+        dayLabel: key.slice(-2),
+        displayDate: formatOrdinalDayMonth(key),
+        dineIn: 0,
+        takeAway: 0,
+        delivery: 0,
+        total: 0,
+      });
+      cursor.setDate(cursor.getDate() + 1);
+      guard += 1;
+    }
+
+    for (const bill of orders) {
+      const key = businessDate(new Date(bill.settled_at || bill.created_at), dayStartHour);
+      const entry = dayMap.get(key);
+      if (!entry) continue;
+      const tbl = String(bill.table_number || '');
+      const amt = Number(bill.grand_total || 0);
+      if (/^takeaway/i.test(tbl)) {
+        entry.takeAway += amt;
+      } else if (/^(swiggy|zomato)/i.test(tbl)) {
+        entry.delivery += amt;
+      } else {
+        entry.dineIn += amt;
+      }
+      entry.total = entry.dineIn + entry.takeAway + entry.delivery;
+    }
+
+    return Array.from(dayMap.values());
+  }, [orders, startDate, endDate, dayStartHour]);
+
   const exportCSV = () => {
     if (orders.length === 0) return toast.error("No data to export");
     
@@ -441,67 +543,171 @@ export default function SalesReport() {
         {salesTab === 'orders' ? (
           <>
             {/* Filters */}
-            <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-wrap items-center gap-6 mb-8">
-              <div className="flex items-center gap-3">
-                <Calendar className="text-gray-400" size={20} />
-                <div>
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Start Date</p>
-                  <input 
-                    type="date" 
-                    value={startDate}
-                    onChange={e => setStartDate(e.target.value)}
-                    className="border border-gray-200 rounded-lg p-2 font-medium focus:outline-none focus:border-blue-500"
-                  />
+            <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex p-1 bg-gray-100 rounded-xl border border-gray-200">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = singleDate || businessDate(new Date(), dayStartHour);
+                      setFilterMode('single');
+                      setSingleDate(target);
+                      setStartDate(target);
+                      setEndDate(target);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      filterMode === 'single' ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    Single Day
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('range')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      filterMode === 'range' ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    Date Range
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const m = selectedMonth || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                      const { start, end } = monthRange(m);
+                      setFilterMode('month');
+                      setSelectedMonth(m);
+                      setStartDate(start);
+                      setEndDate(end);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      filterMode === 'month' ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    Month Chart
+                  </button>
                 </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-gray-300 font-bold hidden md:block">→</span>
-                <div>
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">End Date</p>
-                  <input 
-                    type="date" 
-                    value={endDate}
-                    onChange={e => setEndDate(e.target.value)}
-                    className="border border-gray-200 rounded-lg p-2 font-medium focus:outline-none focus:border-blue-500"
-                  />
+
+                {/* Quick Presets */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const today = businessDate(new Date(), dayStartHour);
+                      setFilterMode('single');
+                      setSingleDate(today);
+                      setStartDate(today);
+                      setEndDate(today);
+                    }}
+                    className="px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-700 transition"
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const [ty, tm, td] = businessDate(new Date(), dayStartHour).split('-').map(Number);
+                      const yestStr = toLocalDateString(new Date(ty, tm - 1, td - 1));
+                      setFilterMode('single');
+                      setSingleDate(yestStr);
+                      setStartDate(yestStr);
+                      setEndDate(yestStr);
+                    }}
+                    className="px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-700 transition"
+                  >
+                    Yesterday
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const m = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                      const { start, end } = monthRange(m);
+                      setFilterMode('month');
+                      setSelectedMonth(m);
+                      setStartDate(start);
+                      setEndDate(end);
+                    }}
+                    className="px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-700 transition"
+                  >
+                    This Month
+                  </button>
                 </div>
               </div>
 
-              {/* Quick Presets */}
-              <div className="flex items-center gap-2 pt-1 sm:pt-4">
-                <button
-                  onClick={() => {
-                    const today = businessDate(new Date(), dayStartHour);
-                    setStartDate(today);
-                    setEndDate(today);
-                  }}
-                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-700 transition"
-                >
-                  Today
-                </button>
-                <button
-                  onClick={() => {
-                    const [ty, tm, td] = businessDate(new Date(), dayStartHour).split('-').map(Number);
-                    const yestStr = toLocalDateString(new Date(ty, tm - 1, td - 1));
-                    setStartDate(yestStr);
-                    setEndDate(yestStr);
-                  }}
-                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-700 transition"
-                >
-                  Yesterday
-                </button>
-                <button
-                  onClick={() => {
-                    const now = new Date();
-                    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-                    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                    setStartDate(toLocalDateString(firstDay));
-                    setEndDate(toLocalDateString(lastDay));
-                  }}
-                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-700 transition"
-                >
-                  This Month
-                </button>
+              <div className="flex flex-wrap items-center gap-6 pt-1 border-t border-gray-100">
+                {filterMode === 'single' && (
+                  <div className="flex items-center gap-3">
+                    <Calendar className="text-gray-400" size={20} />
+                    <div>
+                      <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Select Date</p>
+                      <input
+                        type="date"
+                        value={singleDate}
+                        onChange={e => {
+                          const v = e.target.value;
+                          setSingleDate(v);
+                          setStartDate(v);
+                          setEndDate(v);
+                        }}
+                        className="border border-gray-200 rounded-lg p-2 font-medium focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {filterMode === 'range' && (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <Calendar className="text-gray-400" size={20} />
+                      <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Start Date</p>
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={e => setStartDate(e.target.value)}
+                          className="border border-gray-200 rounded-lg p-2 font-medium focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-gray-300 font-bold hidden md:block">→</span>
+                      <div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">End Date</p>
+                        <input
+                          type="date"
+                          value={endDate}
+                          onChange={e => setEndDate(e.target.value)}
+                          className="border border-gray-200 rounded-lg p-2 font-medium focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {filterMode === 'month' && (
+                  <div className="flex items-center gap-3">
+                    <Calendar className="text-gray-400" size={20} />
+                    <div>
+                      <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Select Month</p>
+                      <input
+                        type="month"
+                        value={selectedMonth}
+                        onChange={e => {
+                          const m = e.target.value;
+                          setSelectedMonth(m);
+                          if (m) {
+                            const { start, end } = monthRange(m);
+                            setStartDate(start);
+                            setEndDate(end);
+                          }
+                        }}
+                        className="border border-gray-200 rounded-lg p-2 font-medium focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -552,12 +758,58 @@ export default function SalesReport() {
               </div>
             </div>
 
+            {/* Monthly / Range Daily Breakdown AreaChart */}
+            {dailyChartData.length > 0 && (
+              <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h2 className="text-base font-bold text-gray-900">Daily Revenue Trend ({startDate} to {endDate})</h2>
+                    <p className="text-xs text-gray-500">Hover or drag across any date for Dine In, Take Away &amp; Delivery breakdown</p>
+                  </div>
+                  <div className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 px-3 py-1 rounded-full self-start sm:self-auto">
+                    Total: ₹{totalRevenue.toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="h-[260px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={dailyChartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="salesMonthGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#2563eb" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis dataKey="dayLabel" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                      <YAxis
+                        tick={{ fontSize: 11, fill: '#64748b' }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                      />
+                      <Tooltip content={<MonthChartTooltip />} />
+                      <Area
+                        type="monotone"
+                        dataKey="total"
+                        stroke="#2563eb"
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#salesMonthGrad)"
+                        activeDot={{ r: 5, fill: '#1d4ed8', stroke: '#fff', strokeWidth: 2 }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
             {/* Data Table */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                      <th className="p-4 font-bold">Serial No.</th>
                       <th className="p-4 font-bold">Settled / Paid Time</th>
                       <th className="p-4 font-bold">Bill ID</th>
                       <th className="p-4 font-bold">Table / Channel</th>
@@ -571,9 +823,9 @@ export default function SalesReport() {
                   </thead>
                   <tbody className="text-sm">
                     {loading ? (
-                      <tr><td colSpan={9} className="p-8 text-center text-gray-400">Loading sales data...</td></tr>
+                      <tr><td colSpan={10} className="p-8 text-center text-gray-400">Loading sales data...</td></tr>
                     ) : orders.length === 0 ? (
-                      <tr><td colSpan={9} className="p-8 text-center text-gray-400 font-medium">No sales found in this date range.</td></tr>
+                      <tr><td colSpan={10} className="p-8 text-center text-gray-400 font-medium">No sales found in this date range.</td></tr>
                     ) : (
                       orders.map((o) => {
                         const paidDate = new Date(o.settled_at || o.created_at);
@@ -581,6 +833,7 @@ export default function SalesReport() {
 
                         return (
                           <tr key={o.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
+                            <td className="p-4 font-mono font-bold text-gray-800">{o.invoice_no ? `#${o.invoice_no}` : '—'}</td>
                             <td className="p-4">
                               <div className="font-bold text-gray-800">{paidDate.toLocaleDateString()}</div>
                               <div className="text-xs text-emerald-600 font-semibold">

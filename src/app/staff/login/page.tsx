@@ -18,16 +18,22 @@ function StaffLoginContent() {
   const rawRedirect = searchParams.get("redirect") || "/staff";
   // Only allow in-app paths (blocks open-redirect tricks like //evil.com or https://evil.com)
   const redirectTarget = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/staff";
-  const destination = DESTINATIONS[redirectTarget.split("?")[0]] || redirectTarget;
+  const cleanPath = redirectTarget.split("?")[0];
+  const destination = DESTINATIONS[cleanPath] || redirectTarget;
+  const station: "pos" | "captain" | "staff" = /^\/(pos|cashier)/.test(cleanPath)
+    ? "pos"
+    : cleanPath.startsWith("/captain")
+      ? "captain"
+      : "staff";
 
   const handleSubmit = useCallback(async (code: string): Promise<PinResult> => {
-    const result = await staffLoginRequest(code);
+    const result = await staffLoginRequest(code, station);
     if (result.ok) {
       sessionStorage.setItem("wb_station_unlocked", "true");
       setTimeout(() => { window.location.href = redirectTarget; }, 450); // let the green "Unlocked" state show
     }
     return result;
-  }, [redirectTarget]);
+  }, [redirectTarget, station]);
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[radial-gradient(ellipse_at_top,#2a241a_0%,#14120E_60%)] p-4 text-white selection:bg-[#A18D6D] selection:text-white">

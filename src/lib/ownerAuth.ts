@@ -17,6 +17,15 @@ const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout
 let memoryOwnerCredentials: { email: string; password: string } | null = null;
 let dynamicCredsCheckedAt = 0;
 const DYNAMIC_CREDS_TTL_MS = 30_000;
+
+export interface StationCredentials {
+  posEmail?: string;
+  posPassword?: string;
+  captainPassword?: string;
+}
+
+let memoryStationCredentials: StationCredentials | null = null;
+let stationCredsCheckedAt = 0;
 // Budget for "re-read credentials because a session cookie failed": max 6 per 10s per instance, and never
 // twice in a row for the same cookie. Stops invalid-cookie spam from turning into database load.
 const forcedRefreshTimes: number[] = [];
@@ -271,6 +280,103 @@ export async function verifyOwnerCredentialsAsync(emailInput: string, passwordIn
   return emailValid && passwordValid;
 }
 
+export async function fetchDynamicStationCredentials(force = false): Promise<StationCredentials | null> {
+  if (!force && Date.now() - stationCredsCheckedAt < DYNAMIC_CREDS_TTL_MS) {
+    return memoryStationCredentials;
+  }
+
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from('hotel_settings')
+      .select('value')
+      .eq('key', 'station_auth')
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+
+    stationCredsCheckedAt = Date.now();
+    const val = data?.value;
+    if (val && typeof val === 'object') {
+      memoryStationCredentials = {
+        ...(val.posEmail ? { posEmail: String(val.posEmail).toLowerCase().trim() } : {}),
+        ...(val.posPassword ? { posPassword: String(val.posPassword).trim() } : {}),
+        ...(val.captainPassword ? { captainPassword: String(val.captainPassword).trim() } : {}),
+      };
+    } else {
+      memoryStationCredentials = null;
+    }
+  } catch {
+    stationCredsCheckedAt = Date.now() - DYNAMIC_CREDS_TTL_MS + 5_000;
+  }
+
+  return memoryStationCredentials;
+}
+
+export async function saveDynamicStationCredentials(updates: {
+  posEmail?: string;
+  posPassword?: string;
+  captainPassword?: string;
+}): Promise<StationCredentials> {
+  const existing = (await fetchDynamicStationCredentials(true)) || {};
+  const next: StationCredentials = { ...existing };
+
+  if (updates.posEmail !== undefined) {
+    const cleanEmail = updates.posEmail.toLowerCase().trim();
+    if (cleanEmail) next.posEmail = cleanEmail;
+    else delete next.posEmail;
+  }
+  if (updates.posPassword !== undefined && updates.posPassword.trim()) {
+    next.posPassword = await hashPassword(updates.posPassword.trim());
+  }
+  if (updates.captainPassword !== undefined && updates.captainPassword.trim()) {
+    next.captainPassword = await hashPassword(updates.captainPassword.trim());
+  }
+
+  memoryStationCredentials = next;
+  stationCredsCheckedAt = Date.now();
+
+  const { error } = await getSupabaseAdmin()
+    .from('hotel_settings')
+    .upsert({
+      key: 'station_auth',
+      value: next,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'key' });
+
+  if (error) throw new Error(error.message);
+  return next;
+}
+
+export async function verifyPosCredentialsAsync(emailInput: string, passwordInput: string): Promise<boolean> {
+  if (!emailInput || !passwordInput) return false;
+  const cleanEmail = emailInput.toLowerCase().trim();
+  const cleanPassword = passwordInput.trim();
+  const station = await fetchDynamicStationCredentials();
+
+  if (station?.posPassword) {
+    if (station.posEmail) {
+      return cleanEmail === station.posEmail && (await verifyPassword(cleanPassword, station.posPassword));
+    }
+    const dynOwner = await fetchDynamicOwnerCredentials();
+    const { allowedEmails } = getExpectedOwnerCredentials();
+    const emailOk = (dynOwner?.email === cleanEmail) || allowedEmails.includes(cleanEmail);
+    return emailOk && (await verifyPassword(cleanPassword, station.posPassword));
+  }
+
+  if (station?.posEmail) {
+    if (cleanEmail !== station.posEmail) return false;
+    const dynOwner = await fetchDynamicOwnerCredentials();
+    if (dynOwner && (await verifyPassword(cleanPassword, dynOwner.password))) return true;
+    const { allowedPasswords } = getExpectedOwnerCredentials();
+    for (const p of allowedPasswords) {
+      if (await verifyPassword(cleanPassword, p) || cleanPassword === p) return true;
+    }
+    return false;
+  }
+
+  return verifyOwnerCredentialsAsync(emailInput, passwordInput);
+}
+
 // Owner session token: wbo4.<expiryEpochSeconds>.<hmac>. The HMAC covers the expiry AND the owner's
 // current password material, so tokens expire on their own and die when the password changes.
 async function ownerSecretFor(email: string): Promise<string | null> {
@@ -282,6 +388,24 @@ async function ownerSecretFor(email: string): Promise<string | null> {
   return null;
 }
 
+async function posSecretFor(email: string): Promise<string | null> {
+  const station = await fetchDynamicStationCredentials();
+  if (station?.posPassword) {
+    if (station.posEmail) {
+      return station.posEmail === email ? station.posPassword : null;
+    }
+    const ownerSec = await ownerSecretFor(email);
+    return ownerSec ? station.posPassword : null;
+  }
+  if (station?.posEmail && station.posEmail === email) {
+    const dynOwner = await fetchDynamicOwnerCredentials();
+    if (dynOwner?.password) return dynOwner.password;
+    const envPwd = (process.env.OWNER_PASSWORD || '').trim();
+    if (envPwd) return envPwd;
+  }
+  return ownerSecretFor(email);
+}
+
 export async function createOwnerToken(email: string, maxAgeSeconds: number = 12 * 60 * 60): Promise<string> {
   const normalizedEmail = email.toLowerCase().trim();
   const exp = Math.floor(Date.now() / 1000) + maxAgeSeconds;
@@ -290,12 +414,12 @@ export async function createOwnerToken(email: string, maxAgeSeconds: number = 12
   return `wbo4.${exp}.${sig}`;
 }
 
-// POS uses the same owner credentials but a separate token so signing in at the
-// counter does not create an Admin or general staff session.
+// POS signs in with its dedicated station credentials (falling back to owner only if unset)
+// and uses an isolated token so counter login never grants Admin access.
 export async function createPosToken(email: string, maxAgeSeconds: number = 12 * 60 * 60): Promise<string> {
   const normalizedEmail = email.toLowerCase().trim();
   const exp = Math.floor(Date.now() / 1000) + maxAgeSeconds;
-  const secret = await ownerSecretFor(normalizedEmail);
+  const secret = await posSecretFor(normalizedEmail);
   if (!secret) throw new Error('POS credentials could not be resolved');
   const sig = await computeHmacSha256(`wb_pos_v1:${normalizedEmail}:${exp}:${secret}`, getTableSecret());
   return `wbp1.${exp}.${sig}`;
@@ -317,7 +441,7 @@ async function verifyPosToken(token: string, email: string): Promise<boolean> {
   if (parts.length !== 3 || parts[0] !== 'wbp1') return false;
   const exp = parseInt(parts[1], 10);
   if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
-  const secret = await ownerSecretFor(email);
+  const secret = await posSecretFor(email);
   if (!secret) return false;
   const expected = await computeHmacSha256(`wb_pos_v1:${email}:${exp}:${secret}`, getTableSecret());
   return timingSafeEqualStr(parts[2], expected);
@@ -337,11 +461,27 @@ export async function isPosAuthorized(req: Request | any): Promise<boolean> {
     }
     if (!cookieVal) return false;
 
-    const dynamicCreds = await fetchDynamicOwnerCredentials();
-    if (dynamicCreds?.email && await verifyPosToken(cookieVal, dynamicCreds.email)) return true;
-    const { allowedEmails } = getExpectedOwnerCredentials();
-    for (const email of allowedEmails) {
-      if (await verifyPosToken(cookieVal, email)) return true;
+    const check = async (): Promise<boolean> => {
+      const station = await fetchDynamicStationCredentials();
+      if (station?.posEmail && await verifyPosToken(cookieVal, station.posEmail)) return true;
+      const dynamicCreds = await fetchDynamicOwnerCredentials();
+      if (dynamicCreds?.email && await verifyPosToken(cookieVal, dynamicCreds.email)) return true;
+      const { allowedEmails } = getExpectedOwnerCredentials();
+      for (const email of allowedEmails) {
+        if (await verifyPosToken(cookieVal, email)) return true;
+      }
+      return false;
+    };
+
+    if (await check()) return true;
+
+    const now = Date.now();
+    while (forcedRefreshTimes.length && now - forcedRefreshTimes[0] > 10_000) forcedRefreshTimes.shift();
+    if (forcedRefreshTimes.length < 6 && cookieVal !== lastForcedCookie) {
+      forcedRefreshTimes.push(now);
+      lastForcedCookie = cookieVal;
+      await Promise.all([fetchDynamicStationCredentials(true), fetchDynamicOwnerCredentials(true)]);
+      return await check();
     }
     return false;
   } catch {

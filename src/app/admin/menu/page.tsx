@@ -4,7 +4,9 @@ import { DEFAULT_MENU_ITEMS } from "@/lib/defaultMenu";
 import React, { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { inferIsVeg } from "@/lib/inferVeg";
-import { Plus, Trash2, Edit2, Image as ImageIcon, Save, X, Search, CheckCircle2, XCircle, Tag, Utensils } from "lucide-react";
+import { Plus, Trash2, Edit2, Image as ImageIcon, Save, X, Search, CheckCircle2, XCircle, Tag, Utensils, Download } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { v4 as uuidv4 } from "uuid";
 import { generateShortCode } from "@/lib/menuSource";
 import { BRAND } from "@/lib/brand";
@@ -307,6 +309,75 @@ export default function MenuBuilder() {
   // Group items by category for structured layout
   const groupedCategories = (activeCategory === "ALL" ? categories : [activeCategory]).filter(Boolean);
 
+  const downloadMenuPdf = () => {
+    if (items.length === 0) {
+      toast.error("No menu items available to export");
+      return;
+    }
+
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const todayStr = new Date().toLocaleDateString("en-IN");
+
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text(BRAND.name, 14, 16);
+
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(90);
+    doc.text(`Complete Menu & Price List  •  Date: ${todayStr}  •  ${items.length} Dishes`, 14, 22);
+    doc.setTextColor(0);
+
+    let currentY = 28;
+    const allCats = Array.from(new Set(items.map((i) => i.section || "General"))).filter(Boolean);
+
+    for (const cat of allCats) {
+      const catItems = items
+        .filter((i) => (i.section || "General") === cat)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      if (catItems.length === 0) continue;
+
+      if (currentY > 258) {
+        doc.addPage();
+        currentY = 16;
+      }
+
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${cat} (${catItems.length})`, 14, currentY);
+
+      autoTable(doc, {
+        startY: currentY + 2,
+        head: [["Code", "Dish Name", "Type", "Price (Rs.)", "Status"]],
+        body: catItems.map((it) => [
+          String(it.short_code || it.short_code_2 || "-").toUpperCase(),
+          it.name,
+          it.choice || (it.is_veg === false ? "Non-Veg" : "Veg"),
+          `Rs. ${Number(it.price || 0)}`,
+          it.is_available ? "Available" : "Out of Stock",
+        ]),
+        margin: { left: 14, right: 14 },
+        styles: { fontSize: 9, cellPadding: 2.2 },
+        headStyles: { fillColor: [30, 27, 22], textColor: 255, fontStyle: "bold" },
+        alternateRowStyles: { fillColor: [248, 246, 242] },
+        columnStyles: {
+          0: { cellWidth: 20, fontStyle: "bold" },
+          1: { cellWidth: "auto" },
+          2: { cellWidth: 24 },
+          3: { cellWidth: 24, halign: "right", fontStyle: "bold" },
+          4: { cellWidth: 28, halign: "center" },
+        },
+      });
+
+      const finalY = (doc as any).lastAutoTable?.finalY || currentY + 12;
+      currentY = finalY + 8;
+    }
+
+    const fileDate = new Date().toISOString().slice(0, 10);
+    doc.save(`${BRAND.slug}-menu-${fileDate}.pdf`);
+    toast.success("Menu PDF downloaded!");
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 p-3 sm:p-6 lg:p-10 font-sans w-full max-w-full overflow-x-hidden">
       <div className="max-w-6xl mx-auto">
@@ -320,6 +391,12 @@ export default function MenuBuilder() {
             <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Manage dishes, prices, and In-Stock / Sold-Out status.</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <button
+              onClick={downloadMenuPdf}
+              className="w-full sm:w-auto bg-gray-900 text-white px-4 py-2.5 sm:py-3 rounded-xl font-bold hover:bg-black transition active:scale-95 flex items-center justify-center gap-2 shadow-sm text-sm"
+            >
+              <Download size={16} /> Download Menu PDF
+            </button>
             <button
               onClick={async () => {
                 const byName = new Map(
