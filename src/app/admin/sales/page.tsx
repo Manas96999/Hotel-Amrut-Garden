@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Download, Calendar, Search, Filter, Moon, Receipt, Printer, AlertTriangle, CheckCircle2, ShieldAlert, FileText, ChevronRight, Calculator, X, RefreshCw } from "lucide-react";
+import { Download, Calendar, Search, Filter, Moon, Receipt, Printer, AlertTriangle, CheckCircle2, ShieldAlert, FileText, ChevronRight, Calculator, X, RefreshCw, ListOrdered } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import toast from "react-hot-toast";
 import { useBilling } from "@/lib/useBilling";
@@ -72,8 +72,9 @@ export default function SalesReport() {
   const [orders, setOrders] = useState<ConsolidatedBill[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Sub-tabs: 'orders' | 'zreports'
-  const [salesTab, setSalesTab] = useState<'orders' | 'zreports'>('orders');
+  // Sub-tabs: 'orders' | 'items' | 'zreports'
+  const [salesTab, setSalesTab] = useState<'orders' | 'items' | 'zreports'>('orders');
+  const [itemSearch, setItemSearch] = useState('');
   const [zReports, setZReports] = useState<any[]>([]);
   const [zReportsLoading, setZReportsLoading] = useState(false);
   const [selectedZReportModal, setSelectedZReportModal] = useState<any>(null);
@@ -459,6 +460,78 @@ export default function SalesReport() {
     return Array.from(dayMap.values());
   }, [orders, startDate, endDate, dayStartHour]);
 
+  const itemSalesData = useMemo(() => {
+    const map = new Map<string, { name: string; qty: number; revenue: number; billIds: Set<string> }>();
+    for (const bill of orders) {
+      for (const it of bill.items || []) {
+        const rawName = String(it?.name || '').trim();
+        if (!rawName) continue;
+        const qty = Number(it?.qty || 0);
+        const price = Number(it?.price || 0);
+        if (!Number.isFinite(qty) || qty <= 0) continue;
+        const key = rawName.toLowerCase();
+        const existing = map.get(key);
+        const lineRevenue = qty * (Number.isFinite(price) ? price : 0);
+        if (existing) {
+          existing.qty += qty;
+          existing.revenue += lineRevenue;
+          existing.billIds.add(String(bill.id));
+        } else {
+          map.set(key, {
+            name: rawName,
+            qty,
+            revenue: lineRevenue,
+            billIds: new Set([String(bill.id)]),
+          });
+        }
+      }
+    }
+    return Array.from(map.values())
+      .map((entry) => ({
+        name: entry.name,
+        qty: entry.qty,
+        revenue: Math.round(entry.revenue * 100) / 100,
+        bills: entry.billIds.size,
+        avgPrice: entry.qty > 0 ? Math.round((entry.revenue / entry.qty) * 100) / 100 : 0,
+      }))
+      .sort((a, b) => (b.qty - a.qty) || (b.revenue - a.revenue));
+  }, [orders]);
+
+  const filteredItemSales = useMemo(() => {
+    const q = itemSearch.trim().toLowerCase();
+    if (!q) return itemSalesData;
+    return itemSalesData.filter((item) => item.name.toLowerCase().includes(q));
+  }, [itemSalesData, itemSearch]);
+
+  const totalItemsQtySold = useMemo(
+    () => filteredItemSales.reduce((sum, item) => sum + item.qty, 0),
+    [filteredItemSales],
+  );
+
+  const totalItemsRevenue = useMemo(
+    () => Math.round(filteredItemSales.reduce((sum, item) => sum + item.revenue, 0) * 100) / 100,
+    [filteredItemSales],
+  );
+
+  const exportItemSalesCSV = () => {
+    if (filteredItemSales.length === 0) return toast.error("No item sales data to export");
+    let csvContent = "Rank,Dish Name,Qty Sold,Bills Count,Avg Price (Rs),Total Amount (Rs)\n";
+    filteredItemSales.forEach((item, index) => {
+      const safeName = item.name.replace(/"/g, '""');
+      csvContent += `"${index + 1}","${safeName}","${item.qty}","${item.bills}","${item.avgPrice}","${item.revenue}"\n`;
+    });
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${BRAND.filePrefix}_Item_Wise_Sales_${startDate}_to_${endDate}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Item-Wise Sales CSV Exported successfully!");
+  };
+
   const exportCSV = () => {
     if (orders.length === 0) return toast.error("No data to export");
     
@@ -508,7 +581,7 @@ export default function SalesReport() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-3 mb-6 border-b border-gray-200 pb-3">
+        <div className="flex flex-wrap items-center gap-3 mb-6 border-b border-gray-200 pb-3">
           <button
             onClick={() => setSalesTab('orders')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition ${
@@ -519,6 +592,17 @@ export default function SalesReport() {
           >
             <Receipt size={17} />
             Invoices & Orders Audit
+          </button>
+          <button
+            onClick={() => setSalesTab('items')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition ${
+              salesTab === 'items'
+                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/20'
+                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+            }`}
+          >
+            <ListOrdered size={17} />
+            Item-Wise Sales (Qty)
           </button>
           <button
             onClick={() => setSalesTab('zreports')}
@@ -540,7 +624,7 @@ export default function SalesReport() {
           </button>
         </div>
 
-        {salesTab === 'orders' ? (
+        {salesTab !== 'zreports' && (
           <>
             {/* Filters */}
             <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4 mb-6">
@@ -710,7 +794,11 @@ export default function SalesReport() {
                 )}
               </div>
             </div>
+          </>
+        )}
 
+        {salesTab === 'orders' ? (
+          <>
             {/* Monthly / Range Daily Breakdown AreaChart (Dark Blue Petpooja Theme) */}
             {dailyChartData.length > 0 && (
               <div className="bg-gradient-to-br from-[#062a5b] via-[#083873] to-[#0b4b96] text-white p-5 sm:p-6 rounded-2xl shadow-lg border border-blue-900/40 mb-6">
@@ -906,6 +994,97 @@ export default function SalesReport() {
               </div>
             </div>
           </>
+        ) : salesTab === 'items' ? (
+          <div className="space-y-6">
+            {/* Item-Wise Sales KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <p className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Unique Items Sold</p>
+                <p className="text-2xl lg:text-3xl font-black text-blue-600">{filteredItemSales.length}</p>
+                <p className="text-[11px] text-gray-400 mt-1">Distinct dishes ordered</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <p className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Total Quantity Sold</p>
+                <p className="text-2xl lg:text-3xl font-black text-emerald-600">{totalItemsQtySold.toLocaleString('en-IN')}</p>
+                <p className="text-[11px] text-gray-400 mt-1">Sum of item quantities</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <p className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Item Sales Total (Pre-Tax)</p>
+                <p className="text-2xl lg:text-3xl font-black text-gray-900">₹{totalItemsRevenue.toLocaleString('en-IN')}</p>
+                <p className="text-[11px] text-gray-400 mt-1">Gross item value before discounts &amp; tax</p>
+              </div>
+            </div>
+
+            {/* Search & Export Bar */}
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="relative flex-1 sm:max-w-md">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                <input
+                  type="text"
+                  value={itemSearch}
+                  onChange={(e) => setItemSearch(e.target.value)}
+                  placeholder="Search dish name..."
+                  className="w-full pl-10 pr-8 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-emerald-600 focus:bg-white transition"
+                />
+                {itemSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setItemSearch('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={exportItemSalesCSV}
+                className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold transition shadow-sm text-sm"
+              >
+                <Download size={17} /> Export Item-Wise CSV
+              </button>
+            </div>
+
+            {/* Item-Wise Sales Table */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                      <th className="p-4 font-bold w-16">#</th>
+                      <th className="p-4 font-bold">Dish / Item Name</th>
+                      <th className="p-4 font-bold">Qty Sold</th>
+                      <th className="p-4 font-bold">Bills</th>
+                      <th className="p-4 font-bold">Unit Price (₹)</th>
+                      <th className="p-4 font-bold text-right">Total Sales (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-sm">
+                    {loading ? (
+                      <tr><td colSpan={6} className="p-8 text-center text-gray-400">Loading item sales...</td></tr>
+                    ) : filteredItemSales.length === 0 ? (
+                      <tr><td colSpan={6} className="p-8 text-center text-gray-400 font-medium">No item sales found for this selection.</td></tr>
+                    ) : (
+                      filteredItemSales.map((item, idx) => (
+                        <tr key={item.name} className="border-b border-gray-50 hover:bg-gray-50 transition">
+                          <td className="p-4 font-mono font-bold text-gray-400">{idx + 1}</td>
+                          <td className="p-4 font-bold text-gray-900">{item.name}</td>
+                          <td className="p-4">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-mono font-black text-xs">
+                              {item.qty}
+                            </span>
+                          </td>
+                          <td className="p-4 font-mono text-gray-600">{item.bills}</td>
+                          <td className="p-4 font-mono text-gray-700">₹{item.avgPrice.toLocaleString('en-IN')}</td>
+                          <td className="p-4 font-mono font-bold text-gray-900 text-right">₹{item.revenue.toLocaleString('en-IN')}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         ) : (
           /* Z-Reports Audit Tab */
           <div>
