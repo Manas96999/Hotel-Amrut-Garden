@@ -513,6 +513,18 @@ export default function SalesReport() {
     [filteredItemSales],
   );
 
+  const dailySerialMap = useMemo(() => {
+    const map = new Map<string, number>();
+    const countsByDay = new Map<string, number>();
+    for (const o of orders) {
+      const dayKey = businessDate(new Date(o.settled_at || o.created_at), dayStartHour);
+      const nextNum = (countsByDay.get(dayKey) || 0) + 1;
+      countsByDay.set(dayKey, nextNum);
+      map.set(String(o.id), nextNum);
+    }
+    return map;
+  }, [orders, dayStartHour]);
+
   const exportItemSalesCSV = () => {
     if (filteredItemSales.length === 0) return toast.error("No item sales data to export");
     let csvContent = "Rank,Dish Name,Qty Sold,Bills Count,Avg Price (Rs),Total Amount (Rs)\n";
@@ -924,13 +936,13 @@ export default function SalesReport() {
                     ) : orders.length === 0 ? (
                       <tr><td colSpan={10} className="p-8 text-center text-gray-400 font-medium">No sales found in this date range.</td></tr>
                     ) : (
-                      orders.map((o) => {
+                      orders.map((o, idx) => {
                         const paidDate = new Date(o.settled_at || o.created_at);
                         const orderDate = new Date(o.created_at);
 
                         return (
                           <tr key={o.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
-                            <td className="p-4 font-mono font-bold text-gray-800">{o.invoice_no ? `#${o.invoice_no}` : '—'}</td>
+                            <td className="p-4 font-mono font-bold text-gray-800">#{dailySerialMap.get(String(o.id)) ?? idx + 1}</td>
                             <td className="p-4">
                               <div className="font-bold text-gray-800">{paidDate.toLocaleDateString()}</div>
                               <div className="text-xs text-emerald-600 font-semibold">

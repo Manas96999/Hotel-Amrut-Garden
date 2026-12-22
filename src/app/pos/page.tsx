@@ -1871,6 +1871,13 @@ export default function PetpoojaPOSPage() {
     let ordersToPrint = activeGroup ? [...activeGroup.orders] : [];
     const tableNum = activeGroup?.table || selectedTable || "";
     if (!tableNum) return;
+    const isParcelOrder =
+      activeView === 'quick_bill' ||
+      /^(Takeaway|Swiggy|Zomato)/i.test(tableNum);
+    if (isParcelOrder && cartItemCount > 0) {
+      await punchKotOrder({ skipPrint: false, skipBillPrint: false });
+      return;
+    }
     if (ordersToPrint.length === 0 && cartItemCount === 0) {
       toast.error("Please add at least 1 dish to print bill");
       return;
@@ -3803,14 +3810,14 @@ export default function PetpoojaPOSPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {settledOrders.map((ord: any) => {
+                      {settledOrders.map((ord: any, idx: number) => {
                         const fin = getSettledOrderFinancials(ord);
                         const timeStr = new Date(fin.settledTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
 
                         return (
                           <tr key={ord.id} className="hover:bg-gray-50 transition">
                             <td className="p-2.5 font-mono font-bold text-gray-800">
-                              {fin.invoiceNo ? `#${fin.invoiceNo}` : '—'}
+                              #{idx + 1}
                             </td>
                             <td className="p-2.5 font-mono font-bold text-gray-900">
                               #{ord.order_number || ord.id}
