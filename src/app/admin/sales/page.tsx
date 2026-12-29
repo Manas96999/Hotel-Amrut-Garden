@@ -615,7 +615,7 @@ export default function SalesReport() {
         <head>
           <title>Bill - ${escapeHtml(location)}</title>
           <style>
-            @page { margin: 0; size: ${isDelivery ? "72mm auto" : "80mm auto"}; }
+            @page { margin: 0; size: 72mm auto; }
             * { box-sizing: border-box; }
             html, body { width: 100%; max-width: 100%; overflow-x: hidden; background: #fff; }
             @media print { .no-print { display: none !important; } }
@@ -623,11 +623,11 @@ export default function SalesReport() {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, monospace;
               color: #000;
               font-weight: 700;
-              width: ${isDelivery ? "100%" : "70mm"};
+              width: 100%;
               max-width: 100%;
-              margin: ${isDelivery ? "0" : "0 auto"};
-              padding: ${isDelivery ? "1.5mm 2mm" : "2mm 2mm"};
-              font-size: ${isDelivery ? "15px" : "13px"};
+              margin: 0;
+              padding: 1.5mm 2mm;
+              font-size: 15px;
               line-height: 1.38;
               overflow: hidden;
             }
@@ -636,20 +636,20 @@ export default function SalesReport() {
             .text-left { text-align: left; }
             .bold { font-weight: 900; }
             .divider { border-bottom: 1.5px dashed #000; margin: 7px 0; }
-            .header-title { font-size: ${isDelivery ? "21px" : "18px"}; font-weight: 900; letter-spacing: 0.4px; margin: 0 0 3px 0; color: #000; }
-            .header-sub { font-size: ${isDelivery ? "12.5px" : "11px"}; font-weight: 700; color: #000; margin: 1.5px 0; line-height: 1.28; }
-            .meta-grid { width: 100%; font-size: ${isDelivery ? "13.5px" : "12px"}; font-weight: 700; color: #000; margin: 4px 0; }
+            .header-title { font-size: 21px; font-weight: 900; letter-spacing: 0.4px; margin: 0 0 3px 0; color: #000; }
+            .header-sub { font-size: 12.5px; font-weight: 700; color: #000; margin: 1.5px 0; line-height: 1.28; }
+            .meta-grid { width: 100%; font-size: 13.5px; font-weight: 700; color: #000; margin: 4px 0; }
             .meta-grid td { padding: 2px 0; color: #000; }
-            .items-table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: ${isDelivery ? "13.5px" : "12px"}; font-weight: 700; color: #000; margin: 4px 0; }
-            .items-table th { font-size: ${isDelivery ? "13px" : "11.5px"}; font-weight: 900; text-transform: uppercase; padding: 4px 0; border-top: 1.5px dashed #000; border-bottom: 1.5px dashed #000; color: #000; }
+            .items-table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; font-weight: 700; color: #000; margin: 4px 0; }
+            .items-table th { font-size: 13px; font-weight: 900; text-transform: uppercase; padding: 4px 0; border-top: 1.5px dashed #000; border-bottom: 1.5px dashed #000; color: #000; }
             .items-table th, .items-table td { overflow-wrap: anywhere; }
             .items-table th:not(:first-child), .items-table td:not(:first-child) { white-space: nowrap; }
             .calc-row, .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 2mm; width: 100%; padding: 2px 0; color: #000; }
-            .calc-row { font-size: ${isDelivery ? "13.5px" : "12px"}; font-weight: 700; }
+            .calc-row { font-size: 13.5px; font-weight: 700; }
             .calc-row > :last-child, .total-row > :last-child { text-align: right; white-space: nowrap; }
             .calc-row > :first-child, .total-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
-            .total-row { font-size: ${isDelivery ? "17.5px" : "15.5px"}; font-weight: 900; padding: 4px 0; }
-            .footer-text { font-size: ${isDelivery ? "14px" : "12.5px"}; font-weight: 900; margin: 6px 0 2px 0; color: #000; }
+            .total-row { font-size: 17.5px; font-weight: 900; padding: 4px 0; }
+            .footer-text { font-size: 14px; font-weight: 900; margin: 6px 0 2px 0; color: #000; }
           </style>
         </head>
         <body>
@@ -660,7 +660,7 @@ export default function SalesReport() {
             <div class="header-sub">Contact: ${escapeHtml(BRAND.phone)}</div>
           </div>
           <div class="divider"></div>
-          <div class="text-center bold" style="font-size: ${isDelivery ? "15px" : "13px"}; letter-spacing: 1.5px; margin: 2px 0;">TAX INVOICE</div>
+          <div class="text-center bold" style="font-size: 15px; letter-spacing: 1.5px; margin: 2px 0;">TAX INVOICE</div>
           <div class="divider"></div>
           <table class="meta-grid">
             <tr><td class="text-left" style="width:35%;">Date</td><td class="text-right bold">${escapeHtml(formattedDate)}</td></tr>

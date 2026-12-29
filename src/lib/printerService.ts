@@ -6,6 +6,7 @@ export interface PrinterSettings {
   kitchenPrinter: string;
   billingPrinter: string;
   silentBridgeEnabled: boolean;
+  silentBridgeExplicitlyOff?: boolean;
   printKotAtBillingCounter: boolean;
 }
 
@@ -27,6 +28,7 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
 };
 
 const STORAGE_KEY = "wb_printer_settings";
+const QZ_CERT_CACHE_KEY = "wb_qz_cert_cache_v1";
 const KOT_PRINT_TRACKER_KEY = "wb_kot_print_tracker_v1";
 const POS_KOT_INTENTS_KEY = "wb_pos_kot_intents_v1";
 const KOT_PRINT_PENDING_TTL_MS = 2 * 60 * 1000;
@@ -184,6 +186,7 @@ export function loadPrinterSettings(): PrinterSettings {
         String(parsed.billingPrinter || DEFAULT_PRINTER_SETTINGS.billingPrinter).trim() ||
         DEFAULT_PRINTER_SETTINGS.billingPrinter,
       silentBridgeEnabled: Boolean(parsed.silentBridgeEnabled),
+      silentBridgeExplicitlyOff: parsed.silentBridgeExplicitlyOff === true,
       printKotAtBillingCounter: parsed.printKotAtBillingCounter !== false,
     };
   } catch {
@@ -196,6 +199,7 @@ export function savePrinterSettings(settings: PrinterSettings): PrinterSettings 
     kitchenPrinter: settings.kitchenPrinter.trim() || DEFAULT_PRINTER_SETTINGS.kitchenPrinter,
     billingPrinter: settings.billingPrinter.trim() || DEFAULT_PRINTER_SETTINGS.billingPrinter,
     silentBridgeEnabled: Boolean(settings.silentBridgeEnabled),
+    silentBridgeExplicitlyOff: settings.silentBridgeExplicitlyOff === true,
     printKotAtBillingCounter: settings.printKotAtBillingCounter !== false,
   };
   if (typeof window !== "undefined") {
@@ -236,9 +240,19 @@ export async function getQzTray(): Promise<any> {
             if (!isCertificate) {
               throw new Error("digital-certificate.txt is missing or still a placeholder");
             }
+            try {
+              localStorage.setItem(QZ_CERT_CACHE_KEY, cleanCertificate);
+            } catch {}
             resolve(cleanCertificate);
           })
           .catch((err) => {
+            try {
+              const cached = localStorage.getItem(QZ_CERT_CACHE_KEY);
+              if (cached && cached.startsWith("-----BEGIN CERTIFICATE-----")) {
+                resolve(cached);
+                return;
+              }
+            } catch {}
             console.warn("QZ Tray certificate unavailable; using unsigned mode:", err);
             resolve();
           });
@@ -296,6 +310,35 @@ export async function connectQzTray(): Promise<boolean> {
     console.error("QZ Tray connection failed:", err);
     throw err;
   }
+}
+
+/**
+ * Non-blocking self-heal for the Main Billing PC: connects QZ Tray (WSS 8181) on page load
+ * and automatically enables silentBridgeEnabled if QZ Tray is running locally and the user
+ * has not explicitly switched it off. Tablets/phones without QZ Tray stay untouched.
+ */
+export async function autoHealQzBridgeOnMainPc(): Promise<"Connected" | "Disconnected"> {
+  if (typeof window === "undefined") return "Disconnected";
+  try {
+    const qz = await getQzTray();
+    if (!qz.websocket.isActive()) {
+      await qz.websocket.connect();
+    }
+    if (qz.websocket.isActive()) {
+      const current = loadPrinterSettings();
+      if (!current.silentBridgeEnabled && !current.silentBridgeExplicitlyOff) {
+        savePrinterSettings({
+          ...current,
+          silentBridgeEnabled: true,
+          silentBridgeExplicitlyOff: false,
+        });
+      }
+      return "Connected";
+    }
+  } catch {
+    // QZ Tray is not running on this device (e.g. tablet/phone) -> leave settings untouched
+  }
+  return "Disconnected";
 }
 
 const QZ_PRINTER_CACHE_TTL_MS = 60_000;

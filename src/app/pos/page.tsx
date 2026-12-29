@@ -27,9 +27,12 @@ import { openWhatsApp, formatBillWhatsAppMessage } from "@/lib/whatsapp";
 import StationSecurityGuard, { lockCurrentStation } from "@/components/common/StationSecurityGuard";
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
 import {
+  autoHealQzBridgeOnMainPc,
   clearPosKotIntent,
   dispatchKitchenKotPrint,
+  getQzConnectionStatus,
   hasPosKotIntent,
+  loadPrinterSettings,
   printFinalCustomerBill,
   registerPosKotIntent,
   shouldAttemptKotPrint,
@@ -158,6 +161,8 @@ export default function PetpoojaPOSPage() {
 
   // Audio Alerts (Default ON for live restaurant floor)
   const [audioEnabled, setAudioEnabled] = useState(true);
+  const [qzBridgeStatus, setQzBridgeStatus] = useState<"unknown" | "connected" | "disconnected">("unknown");
+  const [silentBridgeOn, setSilentBridgeOn] = useState<boolean>(false);
   const audioEnabledRef = useRef(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -344,6 +349,12 @@ export default function PetpoojaPOSPage() {
 
   // Load orders, menu & dynamic captains
   useEffect(() => {
+    setSilentBridgeOn(loadPrinterSettings().silentBridgeEnabled);
+    autoHealQzBridgeOnMainPc().then((status) => {
+      setQzBridgeStatus(status === "Connected" ? "connected" : "disconnected");
+      setSilentBridgeOn(loadPrinterSettings().silentBridgeEnabled);
+    }).catch(() => {});
+
     fetchOrders();
     fetchSettledOrders();
     fetchMenu();
@@ -1515,7 +1526,7 @@ export default function PetpoojaPOSPage() {
         <head>
           <title>Bill - ${location}</title>
           <style>
-            @page { margin: 0; size: ${isDelivery ? '72mm auto' : '80mm auto'}; }
+            @page { margin: 0; size: 72mm auto; }
             * { box-sizing: border-box; }
             html, body { width: 100%; max-width: 100%; overflow-x: hidden; background: #fff; }
             @media print {
@@ -1525,11 +1536,11 @@ export default function PetpoojaPOSPage() {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, monospace;
               color: #000;
               font-weight: 700;
-              width: ${isDelivery ? '100%' : '70mm'};
+              width: 100%;
               max-width: 100%;
-              margin: ${isDelivery ? '0' : '0 auto'};
-              padding: ${isDelivery ? '1.5mm 2mm' : '2mm 2mm'};
-              font-size: ${isDelivery ? '15px' : '13px'};
+              margin: 0;
+              padding: 1.5mm 2mm;
+              font-size: 15px;
               line-height: 1.38;
               overflow: hidden;
             }
@@ -1538,20 +1549,20 @@ export default function PetpoojaPOSPage() {
             .text-left { text-align: left; }
             .bold { font-weight: 900; }
             .divider { border-bottom: 1.5px dashed #000; margin: 7px 0; }
-            .header-title { font-size: ${isDelivery ? '21px' : '18px'}; font-weight: 900; letter-spacing: 0.4px; margin: 0 0 3px 0; color: #000; }
-            .header-sub { font-size: ${isDelivery ? '12.5px' : '11px'}; font-weight: 700; color: #000; margin: 1.5px 0; line-height: 1.28; }
-            .meta-grid { width: 100%; font-size: ${isDelivery ? '13.5px' : '12px'}; font-weight: 700; color: #000; margin: 4px 0; }
+            .header-title { font-size: 21px; font-weight: 900; letter-spacing: 0.4px; margin: 0 0 3px 0; color: #000; }
+            .header-sub { font-size: 12.5px; font-weight: 700; color: #000; margin: 1.5px 0; line-height: 1.28; }
+            .meta-grid { width: 100%; font-size: 13.5px; font-weight: 700; color: #000; margin: 4px 0; }
             .meta-grid td { padding: 2px 0; color: #000; }
-            .items-table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: ${isDelivery ? '13.5px' : '12px'}; font-weight: 700; color: #000; margin: 4px 0; }
-            .items-table th { font-size: ${isDelivery ? '13px' : '11.5px'}; font-weight: 900; text-transform: uppercase; padding: 4px 0; border-top: 1.5px dashed #000; border-bottom: 1.5px dashed #000; color: #000; }
+            .items-table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; font-weight: 700; color: #000; margin: 4px 0; }
+            .items-table th { font-size: 13px; font-weight: 900; text-transform: uppercase; padding: 4px 0; border-top: 1.5px dashed #000; border-bottom: 1.5px dashed #000; color: #000; }
             .items-table th, .items-table td { overflow-wrap: anywhere; }
             .items-table th:not(:first-child), .items-table td:not(:first-child) { white-space: nowrap; }
             .calc-row, .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 2mm; width: 100%; padding: 2px 0; color: #000; }
-            .calc-row { font-size: ${isDelivery ? '13.5px' : '12px'}; font-weight: 700; }
+            .calc-row { font-size: 13.5px; font-weight: 700; }
             .calc-row > :last-child, .total-row > :last-child { text-align: right; white-space: nowrap; }
             .calc-row > :first-child, .total-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
-            .total-row { font-size: ${isDelivery ? '17.5px' : '15.5px'}; font-weight: 900; padding: 4px 0; }
-            .footer-text { font-size: ${isDelivery ? '14px' : '12.5px'}; font-weight: 900; margin: 6px 0 2px 0; color: #000; }
+            .total-row { font-size: 17.5px; font-weight: 900; padding: 4px 0; }
+            .footer-text { font-size: 14px; font-weight: 900; margin: 6px 0 2px 0; color: #000; }
           </style>
         </head>
         <body>
@@ -1562,7 +1573,7 @@ export default function PetpoojaPOSPage() {
             <div class="header-sub">Contact: ${escapeHtml(BRAND.phone)}</div>
           </div>
           <div class="divider"></div>
-          <div class="text-center bold" style="font-size: ${isDelivery ? '15px' : '13px'}; letter-spacing: 1.5px; margin: 2px 0;">TAX INVOICE</div>
+          <div class="text-center bold" style="font-size: 15px; letter-spacing: 1.5px; margin: 2px 0;">TAX INVOICE</div>
           <div class="divider"></div>
           <table class="meta-grid">
             <tr><td class="text-left" style="width:35%;">Date</td><td class="text-right bold">${formattedDate}</td></tr>
@@ -2171,11 +2182,28 @@ export default function PetpoojaPOSPage() {
 
           <button
             onClick={() => setIsPrinterModalOpen(true)}
-            className="p-1.5 sm:p-2 bg-white/10 hover:bg-white/20 text-amber-300 rounded-xl text-xs font-bold flex items-center gap-1 border border-white/10 transition"
-            title="Printer Settings (Kitchen & Billing Counter)"
+            className="p-1.5 sm:p-2 bg-white/10 hover:bg-white/20 text-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-white/10 transition"
+            title={
+              silentBridgeOn && qzBridgeStatus === "connected"
+                ? "QZ Tray Connected (Silent Bridge ON)"
+                : silentBridgeOn
+                  ? "Silent Bridge ON — QZ Tray Disconnected"
+                  : "Printer Settings (Kitchen & Billing Counter)"
+            }
           >
             <Settings size={14} />
             <span className="hidden xl:inline">Printers</span>
+            {qzBridgeStatus !== "unknown" && (
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  silentBridgeOn && qzBridgeStatus === "connected"
+                    ? "bg-emerald-400"
+                    : silentBridgeOn
+                      ? "bg-red-400"
+                      : "bg-gray-400"
+                }`}
+              />
+            )}
           </button>
 
           <button
@@ -4911,7 +4939,13 @@ export default function PetpoojaPOSPage() {
       )}
       <PrinterSettingsModal
         isOpen={isPrinterModalOpen}
-        onClose={() => setIsPrinterModalOpen(false)}
+        onClose={() => {
+          setIsPrinterModalOpen(false);
+          setSilentBridgeOn(loadPrinterSettings().silentBridgeEnabled);
+          getQzConnectionStatus()
+            .then((status) => setQzBridgeStatus(status === "Connected" ? "connected" : "disconnected"))
+            .catch(() => {});
+        }}
       />
       </div>
       {/* MOVE TABLE MODAL */}

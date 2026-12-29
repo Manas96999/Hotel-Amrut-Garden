@@ -93,7 +93,12 @@ export function PrinterSettingsPanel({ onSaved }: { onSaved?: (settings: Printer
           <button
             type="button"
             onClick={() => {
-              const next = { ...settings, silentBridgeEnabled: !settings.silentBridgeEnabled };
+              const nextEnabled = !settings.silentBridgeEnabled;
+              const next = {
+                ...settings,
+                silentBridgeEnabled: nextEnabled,
+                silentBridgeExplicitlyOff: !nextEnabled,
+              };
               setSettings(next);
               savePrinterSettings(next);
             }}
