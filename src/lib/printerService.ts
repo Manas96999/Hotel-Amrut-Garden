@@ -924,6 +924,161 @@ function buildFinalBillEscPosText(payload: FinalBillPayload): string {
   return lines.join("\n");
 }
 
+function wrapCenterLines(text: string, width = 42): string[] {
+  const clean = String(text || "").trim();
+  if (!clean) return [];
+  const words = clean.split(/\s+/);
+  const out: string[] = [];
+  let current = "";
+  for (const word of words) {
+    if (!current) {
+      current = word;
+    } else if (current.length + 1 + word.length <= width) {
+      current += ` ${word}`;
+    } else {
+      out.push(centerLine(current, width));
+      current = word;
+    }
+  }
+  if (current) out.push(centerLine(current, width));
+  return out;
+}
+
+function formatLeftRightLine(left: string, right: string, width = 42): string {
+  const l = String(left || "");
+  const r = String(right || "");
+  const space = Math.max(1, width - l.length - r.length);
+  return `${l}${" ".repeat(space)}${r}`;
+}
+
+export interface TaxInvoiceEscPosInput {
+  formattedDate: string;
+  orderType: string;
+  location: string;
+  captain?: string;
+  items: Array<{ name: string; qty: number; price: number }>;
+  subtotal: number;
+  discount: number;
+  cgst: string;
+  sgst: string;
+  acCharge: number;
+  acLabel?: string;
+  serviceCharge: number;
+  roundOff: string;
+  grandTotal: number;
+  paymentMethod?: string;
+}
+
+export function buildTaxInvoiceEscPosText(input: TaxInvoiceEscPosInput): string {
+  const regLine = [BRAND.gstin ? `GSTIN: ${BRAND.gstin}` : "", BRAND.fssai ? `FSSAI: ${BRAND.fssai}` : ""]
+    .filter(Boolean)
+    .join(" | ");
+  const paidLabel =
+    input.paymentMethod === "SPLIT"
+      ? "PAID"
+      : input.paymentMethod
+        ? `PAID - ${input.paymentMethod}`
+        : "";
+
+  const itemLines: string[] = [];
+  for (const it of input.items || []) {
+    const qty = Number(it.qty || 1);
+    const rate = Number(it.price || 0);
+    const amt = rate * qty;
+    const name = String(it.name || "Item").trim();
+    const firstPart = name.slice(0, 19).padEnd(19);
+    const qtyPart = String(qty).padStart(4);
+    const ratePart = String(rate).padStart(7);
+    const amtPart = String(amt).padStart(9);
+    itemLines.push(`${firstPart} ${qtyPart} ${ratePart} ${amtPart}`);
+    if (name.length > 19) {
+      let rest = name.slice(19);
+      while (rest.length > 0) {
+        itemLines.push(`  ${rest.slice(0, 38)}`);
+        rest = rest.slice(38);
+      }
+    }
+  }
+
+  const lines = [
+    "\x1B\x40\x1B\x45\x01", // ESC @ + bold ON
+    "\x1D\x21\x01", // double height
+    centerLine(BRAND.name),
+    "\x1D\x21\x00", // normal height
+    ...wrapCenterLines(BRAND.fullAddress),
+    ...(regLine ? wrapCenterLines(regLine) : []),
+    ...wrapCenterLines(`Contact: ${BRAND.phone}`),
+    "------------------------------------------",
+    centerLine("TAX INVOICE"),
+    "------------------------------------------",
+    formatLeftRightLine("Date", input.formattedDate),
+    formatLeftRightLine("Type", input.orderType),
+    formatLeftRightLine("Location", input.location),
+    ...(input.captain ? [formatLeftRightLine("Cashier / Captain", input.captain)] : []),
+    "------------------------------------------",
+    "ITEM                 QTY    RATE       AMT",
+    "------------------------------------------",
+    ...itemLines,
+    "------------------------------------------",
+    formatLeftRightLine("Subtotal", `Rs.${input.subtotal}`),
+    ...(input.discount > 0 ? [formatLeftRightLine("Discount", `-Rs.${input.discount}`)] : []),
+    formatLeftRightLine("CGST (2.5%)", `Rs.${input.cgst}`),
+    formatLeftRightLine("SGST (2.5%)", `Rs.${input.sgst}`),
+    ...(input.acCharge > 0
+      ? [formatLeftRightLine(input.acLabel || "AC Charge", `Rs.${input.acCharge}`)]
+      : []),
+    ...(input.serviceCharge > 0
+      ? [formatLeftRightLine("Service Charge (5%)", `Rs.${input.serviceCharge}`)]
+      : []),
+    ...(Number(input.roundOff) !== 0 ? [formatLeftRightLine("Round Off", input.roundOff)] : []),
+    "------------------------------------------",
+    "\x1D\x21\x01", // double height for GRAND TOTAL
+    formatLeftRightLine("GRAND TOTAL", `Rs.${input.grandTotal}`),
+    "\x1D\x21\x00",
+    "------------------------------------------",
+    ...(paidLabel ? [centerLine(`[ ${paidLabel} ]`)] : []),
+    centerLine("Taxes as applicable"),
+    centerLine("Thank you! Please visit again!"),
+    "\n\n\n\n\x1B\x45\x00",
+    "\x1D\x56\x00",
+  ];
+  return lines.join("\n");
+}
+
+export function buildCheckKotEscPosText(
+  tableLabel: string,
+  items: Array<{ name: string; qty: number }>,
+): string {
+  const itemLines: string[] = [];
+  for (const it of items || []) {
+    const name = String(it.name || "Item").trim();
+    const qtyStr = formatPrintQty(it.qty);
+    itemLines.push(formatLeftRightLine(name.slice(0, 35), qtyStr));
+    if (name.length > 35) {
+      let rest = name.slice(35);
+      while (rest.length > 0) {
+        itemLines.push(`  ${rest.slice(0, 38)}`);
+        rest = rest.slice(38);
+      }
+    }
+  }
+  const lines = [
+    "\x1B\x40\x1B\x45\x01",
+    "\x1D\x21\x01",
+    centerLine(`CHECK KOT - ${tableLabel}`),
+    "\x1D\x21\x00",
+    "------------------------------------------",
+    formatLeftRightLine("Item", "Qty"),
+    "------------------------------------------",
+    ...itemLines,
+    "------------------------------------------",
+    centerLine("Verification Slip Only"),
+    "\n\n\n\n\x1B\x45\x00",
+    "\x1D\x56\x00",
+  ];
+  return lines.join("\n");
+}
+
 export function buildFinalBillHtml(payload: FinalBillPayload): string {
   const tableLabel = formatTableLabel(payload.tableNumber);
   const timeStr = formatTimestamp(payload.timestamp);
@@ -1143,14 +1298,18 @@ export async function dispatchKitchenKotPrint(
 export async function printFinalCustomerBill(
   type: "bill",
   invoiceHtml: string,
+  rawEscPosText?: string,
 ): Promise<"printed" | "manual" | "failed"> {
   const settings = loadPrinterSettings();
   if (!settings.silentBridgeEnabled) return "manual";
 
   try {
-    // Print the same invoice HTML used by browser mode so UPI QR, invoice details,
-    // headers, and discount calculations stay intact on the dedicated bill printer.
-    await printViaQZTray(type, { type: "html", format: "plain", data: invoiceHtml });
+    // Prefer Raw ESC/POS on QZ Tray so thermal bills always print at fixed 80mm hardware width
+    // without JavaFX WebView scaling/shrinking; keep HTML fallback for browser printing.
+    const printData: QzPrintData = rawEscPosText
+      ? rawEscPosText
+      : { type: "html", format: "plain", data: invoiceHtml };
+    await printViaQZTray(type, printData);
     toast.success(`Final bill sent via QZ Tray to ${settings.billingPrinter}`, {
       icon: "🧾",
       duration: 1000,

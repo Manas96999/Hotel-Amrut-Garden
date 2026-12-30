@@ -9,7 +9,7 @@ import { useBilling } from "@/lib/useBilling";
 import { DEFAULT_TABLE_SECTIONS, formatPosTableLabel, getSectionNameForTable } from "@/lib/tableConfig";
 import { businessDate } from "@/lib/businessDay";
 import { consolidateOrders, ConsolidatedBill } from "@/lib/orderConsolidation";
-import { printFinalCustomerBill } from "@/lib/printerService";
+import { buildTaxInvoiceEscPosText, printFinalCustomerBill } from "@/lib/printerService";
 import { BRAND } from "@/lib/brand";
 
 function escapeHtml(str: unknown): string {
@@ -707,7 +707,24 @@ export default function SalesReport() {
       </html>
     `;
 
-    const res = await printFinalCustomerBill("bill", invoiceHtml);
+    const rawEscPosBill = buildTaxInvoiceEscPosText({
+      formattedDate,
+      orderType,
+      location,
+      items: bill.items || [],
+      subtotal: subTot,
+      discount: discAmt,
+      cgst,
+      sgst,
+      acCharge: acAmt,
+      acLabel: billing.acLabel,
+      serviceCharge: scAmt,
+      roundOff,
+      grandTotal: gTotal,
+      paymentMethod: payMethod,
+    });
+
+    const res = await printFinalCustomerBill("bill", invoiceHtml, rawEscPosBill);
     if (res !== "manual") return;
     const printWindow = window.open("", "", "width=420,height=700");
     if (!printWindow) return toast.error("Please allow popups to print receipts");

@@ -28,6 +28,8 @@ import StationSecurityGuard, { lockCurrentStation } from "@/components/common/St
 import PrinterSettingsModal from "@/components/common/PrinterSettingsModal";
 import {
   autoHealQzBridgeOnMainPc,
+  buildCheckKotEscPosText,
+  buildTaxInvoiceEscPosText,
   clearPosKotIntent,
   dispatchKitchenKotPrint,
   getQzConnectionStatus,
@@ -1640,7 +1642,25 @@ export default function PetpoojaPOSPage() {
       }).then(() => fetchOrders()).catch(() => {});
     }
 
-    const billPrintResult = await printFinalCustomerBill("bill", invoiceHtml);
+    const rawEscPosBill = buildTaxInvoiceEscPosText({
+      formattedDate,
+      orderType,
+      location,
+      captain: selectedCaptain,
+      items: billItems,
+      subtotal: subTot,
+      discount: discAmt,
+      cgst,
+      sgst,
+      acCharge: acAmt,
+      acLabel: billing.acLabel,
+      serviceCharge: scAmt,
+      roundOff,
+      grandTotal: gTotal,
+      paymentMethod: payMethod,
+    });
+
+    const billPrintResult = await printFinalCustomerBill("bill", invoiceHtml, rawEscPosBill);
     if (billPrintResult !== "manual") return;
 
     const printWindow = window.open('', '', 'width=420,height=700');
@@ -3450,7 +3470,8 @@ export default function PetpoojaPOSPage() {
                               .map(it => `<tr><td style="padding:4px 0;font-weight:800;font-size:13.5px;color:#000;">${escapeHtml(it.name)}</td><td style="padding:4px 0;text-align:right;font-weight:900;font-size:14px;color:#000;">${it.qty}</td></tr>`)
                               .join("");
                             const html = `<!DOCTYPE html><html><head><style>@page{margin:0;size:80mm auto;}html,body{background:#fff;color:#000;}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,monospace;color:#000;font-weight:800;width:70mm;margin:0 auto;padding:2mm;font-size:13.5px;line-height:1.38;}</style></head><body><div style="text-align:center;font-weight:900;font-size:15px;color:#000;border-bottom:1.5px dashed #000;padding-bottom:5px;margin-bottom:6px;">CHECK KOT - ${escapeHtml(activeGroup.table)}</div><table style="width:100%;border-collapse:collapse;color:#000;"><thead><tr><th style="text-align:left;font-weight:900;font-size:12.5px;color:#000;padding:4px 0;border-bottom:1.5px solid #000;">Item</th><th style="text-align:right;font-weight:900;font-size:12.5px;color:#000;padding:4px 0;border-bottom:1.5px solid #000;">Qty</th></tr></thead><tbody>${rows}</tbody></table><div style="border-top:1.5px dashed #000;margin-top:6px;padding-top:5px;text-align:center;font-size:11px;font-weight:800;color:#000;">Verification Slip Only</div><script>window.onload=function(){try{window.print();}catch(e){}}</script></body></html>`;
-                            const res = await printFinalCustomerBill("bill", html);
+                            const rawCheckKot = buildCheckKotEscPosText(activeGroup.table, Array.from(merged.values()));
+                            const res = await printFinalCustomerBill("bill", html, rawCheckKot);
                             if (res === "manual") {
                               const w = window.open("", "", "width=400,height=600");
                               if (w) { w.document.open(); w.document.write(html); w.document.close(); }
