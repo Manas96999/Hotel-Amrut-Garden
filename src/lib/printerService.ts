@@ -18,6 +18,12 @@ type QzPrintData =
       format: "plain";
       data: string;
       options?: { pageWidth?: number; pageHeight?: number };
+    }
+  | {
+      type: "raw";
+      format: "command";
+      flavor: "base64";
+      data: string;
     };
 
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
@@ -969,6 +975,272 @@ export interface TaxInvoiceEscPosInput {
   paymentMethod?: string;
 }
 
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string[] {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      if (ctx.measureText(word).width <= maxWidth) {
+        current = word;
+      } else {
+        let slice = "";
+        for (const ch of word) {
+          if (ctx.measureText(slice + ch).width > maxWidth && slice) {
+            lines.push(slice);
+            slice = ch;
+          } else {
+            slice += ch;
+          }
+        }
+        current = slice;
+      }
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/**
+ * Renders the 80mm Tax Invoice onto a 576px (72mm @ 203 DPI) high-contrast
+ * monochrome canvas and encodes it as ESC/POS GS v 0 raster bytes (base64).
+ * Guaranteed 1:1 hardware width — never shrinks in QZ Tray.
+ */
+export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput): string | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const width = 576;
+    const padX = 12;
+    const rightX = width - padX;
+    const fontFamily = '"Segoe UI", Arial, Helvetica, sans-serif';
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = 3600;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#000000";
+    ctx.textBaseline = "top";
+
+    let y = 14;
+
+    const drawDottedLine = (gapTop = 10, gapBottom = 12) => {
+      y += gapTop;
+      ctx.save();
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(rightX, y);
+      ctx.stroke();
+      ctx.restore();
+      y += gapBottom;
+    };
+
+    const drawCenteredWrapped = (text: string, font: string, lineHeight: number, maxW = width - padX * 2) => {
+      ctx.font = font;
+      ctx.textAlign = "center";
+      const lines = wrapCanvasText(ctx, text, maxW);
+      for (const line of lines) {
+        ctx.fillText(line, width / 2, y);
+        y += lineHeight;
+      }
+    };
+
+    const drawMetaRow = (left: string, right: string, font = `700 22px ${fontFamily}`, lineHeight = 30) => {
+      ctx.font = font;
+      ctx.textAlign = "left";
+      ctx.fillText(left, padX, y);
+      ctx.textAlign = "right";
+      ctx.fillText(right, rightX, y);
+      y += lineHeight;
+    };
+
+    // Header
+    drawCenteredWrapped(BRAND.name, `900 34px ${fontFamily}`, 40);
+    y += 4;
+    drawCenteredWrapped(BRAND.fullAddress, `700 20px ${fontFamily}`, 26);
+    const regLine = [BRAND.gstin ? `GSTIN: ${BRAND.gstin}` : "", BRAND.fssai ? `FSSAI: ${BRAND.fssai}` : ""]
+      .filter(Boolean)
+      .join(" • ");
+    if (regLine) drawCenteredWrapped(regLine, `700 20px ${fontFamily}`, 26);
+    drawCenteredWrapped(`Contact: ${BRAND.phone}`, `700 20px ${fontFamily}`, 26);
+
+    // Title
+    y += 10;
+    ctx.font = `800 23px ${fontFamily}`;
+    ctx.textAlign = "center";
+    ctx.fillText("T A X   I N V O I C E", width / 2, y);
+    y += 28;
+
+    // Partition line after TAX INVOICE
+    drawDottedLine(8, 12);
+
+    // Meta rows
+    drawMetaRow("Date", input.formattedDate);
+    drawMetaRow("Type", input.orderType);
+    drawMetaRow("Location", input.location);
+    if (input.captain) {
+      ctx.font = `700 22px ${fontFamily}`;
+      ctx.textAlign = "left";
+      ctx.fillText("Cashier /", padX, y);
+      y += 26;
+      ctx.fillText("Captain", padX, y);
+      ctx.textAlign = "right";
+      ctx.fillText(input.captain, rightX, y);
+      y += 30;
+    }
+
+    // Partition line before ITEM QTY RATE AMT header
+    drawDottedLine(8, 10);
+
+    // Items table header
+    const colQtyCenter = 340;
+    const colRateCenter = 435;
+    ctx.font = `800 21px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.fillText("ITEM", padX, y);
+    ctx.textAlign = "center";
+    ctx.fillText("QTY", colQtyCenter, y);
+    ctx.fillText("RATE", colRateCenter, y);
+    ctx.textAlign = "right";
+    ctx.fillText("AMT", rightX, y);
+    y += 26;
+
+    drawDottedLine(6, 12);
+
+    // Items
+    for (const it of input.items || []) {
+      const qty = Number(it.qty || 1);
+      const rate = Number(it.price || 0);
+      const amt = rate * qty;
+      ctx.font = `700 22px ${fontFamily}`;
+      const nameLines = wrapCanvasText(ctx, String(it.name || "Item"), 285);
+      const firstLine = nameLines[0] || "Item";
+
+      ctx.textAlign = "left";
+      ctx.fillText(firstLine, padX, y);
+      ctx.textAlign = "center";
+      ctx.fillText(String(qty), colQtyCenter, y);
+      ctx.fillText(String(rate), colRateCenter, y);
+      ctx.textAlign = "right";
+      ctx.fillText(String(amt), rightX, y);
+      y += 28;
+
+      for (let i = 1; i < nameLines.length; i++) {
+        ctx.textAlign = "left";
+        ctx.fillText(nameLines[i], padX, y);
+        y += 26;
+      }
+      y += 4;
+    }
+
+    drawDottedLine(6, 12);
+
+    // Totals
+    drawMetaRow("Subtotal", `₹${input.subtotal}`);
+    if (input.discount > 0) {
+      drawMetaRow("Discount", `-₹${input.discount}`, `800 22px ${fontFamily}`);
+    }
+    drawMetaRow("CGST (2.5%)", `₹${input.cgst}`);
+    drawMetaRow("SGST (2.5%)", `₹${input.sgst}`);
+    if (input.acCharge > 0) {
+      drawMetaRow(input.acLabel || "AC Charge", `₹${input.acCharge}`);
+    }
+    if (input.serviceCharge > 0) {
+      drawMetaRow("Service Charge (5%)", `₹${input.serviceCharge}`);
+    }
+    if (Number(input.roundOff) !== 0) {
+      drawMetaRow("Round Off", input.roundOff);
+    }
+
+    y += 10;
+    // GRAND TOTAL
+    ctx.font = `900 30px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.fillText("GRAND TOTAL", padX, y);
+    ctx.textAlign = "right";
+    ctx.fillText(`₹${input.grandTotal}`, rightX, y);
+    y += 38;
+
+    drawDottedLine(8, 12);
+
+    // Payment badge (if settled)
+    const paidLabel =
+      input.paymentMethod === "SPLIT"
+        ? "PAID"
+        : input.paymentMethod
+          ? `PAID • ${input.paymentMethod}`
+          : "";
+    if (paidLabel) {
+      ctx.font = `800 21px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(padX + 20, y, width - (padX + 20) * 2, 34);
+      ctx.fillText(paidLabel, width / 2, y + 6);
+      y += 44;
+    }
+
+    // Footer
+    ctx.font = `700 20px ${fontFamily}`;
+    ctx.textAlign = "center";
+    ctx.fillText("Taxes as applicable", width / 2, y);
+    y += 28;
+    ctx.font = `800 22px ${fontFamily}`;
+    ctx.fillText("Thank you! Please visit again!", width / 2, y);
+    y += 36;
+
+    const totalHeight = Math.min(canvas.height, Math.max(120, Math.ceil(y)));
+    const imgData = ctx.getImageData(0, 0, width, totalHeight).data;
+    const widthBytes = width / 8; // 72 bytes per row
+    const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, totalHeight & 0xff, (totalHeight >> 8) & 0xff];
+    const footer = [0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03];
+    const rasterLen = widthBytes * totalHeight;
+    const out = new Uint8Array(header.length + rasterLen + footer.length);
+    out.set(header, 0);
+
+    let offset = header.length;
+    for (let row = 0; row < totalHeight; row++) {
+      const rowBase = row * width * 4;
+      for (let bx = 0; bx < widthBytes; bx++) {
+        let byte = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const px = rowBase + (bx * 8 + bit) * 4;
+          const lum = imgData[px] * 0.299 + imgData[px + 1] * 0.587 + imgData[px + 2] * 0.114;
+          if (lum < 175) {
+            byte |= 1 << (7 - bit);
+          }
+        }
+        out[offset++] = byte;
+      }
+    }
+    out.set(footer, offset);
+
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let i = 0; i < out.length; i += chunkSize) {
+      binary += String.fromCharCode(...out.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  } catch (err) {
+    console.warn("Failed to build raster ESC/POS bill:", err);
+    return null;
+  }
+}
+
 export function buildTaxInvoiceEscPosText(input: TaxInvoiceEscPosInput): string {
   const regLine = [BRAND.gstin ? `GSTIN: ${BRAND.gstin}` : "", BRAND.fssai ? `FSSAI: ${BRAND.fssai}` : ""]
     .filter(Boolean)
@@ -1299,16 +1571,19 @@ export async function printFinalCustomerBill(
   type: "bill",
   invoiceHtml: string,
   rawEscPosText?: string,
+  rasterEscPosBase64?: string | null,
 ): Promise<"printed" | "manual" | "failed"> {
   const settings = loadPrinterSettings();
   if (!settings.silentBridgeEnabled) return "manual";
 
   try {
-    // Prefer Raw ESC/POS on QZ Tray so thermal bills always print at fixed 80mm hardware width
-    // without JavaFX WebView scaling/shrinking; keep HTML fallback for browser printing.
-    const printData: QzPrintData = rawEscPosText
-      ? rawEscPosText
-      : { type: "html", format: "plain", data: invoiceHtml };
+    // Prefer fixed 576px (72mm @ 203 DPI) ESC/POS raster bitmap for exact bold sans-serif
+    // layout without QZ WebView scaling/shrinking; fall back to raw ESC/POS text or HTML.
+    const printData: QzPrintData = rasterEscPosBase64
+      ? { type: "raw", format: "command", flavor: "base64", data: rasterEscPosBase64 }
+      : rawEscPosText
+        ? rawEscPosText
+        : { type: "html", format: "plain", data: invoiceHtml };
     await printViaQZTray(type, printData);
     toast.success(`Final bill sent via QZ Tray to ${settings.billingPrinter}`, {
       icon: "🧾",

@@ -30,6 +30,7 @@ import {
   autoHealQzBridgeOnMainPc,
   buildCheckKotEscPosText,
   buildTaxInvoiceEscPosText,
+  buildTaxInvoiceRasterEscPosBase64,
   clearPosKotIntent,
   dispatchKitchenKotPrint,
   getQzConnectionStatus,
@@ -1642,7 +1643,7 @@ export default function PetpoojaPOSPage() {
       }).then(() => fetchOrders()).catch(() => {});
     }
 
-    const rawEscPosBill = buildTaxInvoiceEscPosText({
+    const taxInvoiceData = {
       formattedDate,
       orderType,
       location,
@@ -1658,9 +1659,11 @@ export default function PetpoojaPOSPage() {
       roundOff,
       grandTotal: gTotal,
       paymentMethod: payMethod,
-    });
+    };
+    const rawEscPosBill = buildTaxInvoiceEscPosText(taxInvoiceData);
+    const rasterEscPosBill = buildTaxInvoiceRasterEscPosBase64(taxInvoiceData);
 
-    const billPrintResult = await printFinalCustomerBill("bill", invoiceHtml, rawEscPosBill);
+    const billPrintResult = await printFinalCustomerBill("bill", invoiceHtml, rawEscPosBill, rasterEscPosBill);
     if (billPrintResult !== "manual") return;
 
     const printWindow = window.open('', '', 'width=420,height=700');
