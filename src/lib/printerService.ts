@@ -1204,13 +1204,13 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     y += 28;
     ctx.font = `800 23px ${fontFamily}`;
     ctx.fillText("Thank you! Please visit again!", width / 2, y);
-    y += 8;
+    y += 34;
 
     const totalHeight = Math.min(canvas.height, Math.max(120, Math.ceil(y)));
     const imgData = ctx.getImageData(0, 0, width, totalHeight).data;
     const widthBytes = width / 8; // 72 bytes per row
     const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, totalHeight & 0xff, (totalHeight >> 8) & 0xff];
-    const footer = [0x0a, 0x1d, 0x56, 0x41, 0x03];
+    const footer = [0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03];
     const rasterLen = widthBytes * totalHeight;
     const out = new Uint8Array(header.length + rasterLen + footer.length);
     out.set(header, 0);
