@@ -1019,7 +1019,7 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
   if (typeof document === "undefined") return null;
   try {
     const width = 576;
-    const padX = 12;
+    const padX = 6;
     const rightX = width - padX;
     const fontFamily = '"Segoe UI", Arial, Helvetica, sans-serif';
     const canvas = document.createElement("canvas");
@@ -1033,7 +1033,7 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     ctx.fillStyle = "#000000";
     ctx.textBaseline = "top";
 
-    let y = 14;
+    let y = 10;
 
     const drawDottedLine = (gapTop = 10, gapBottom = 12) => {
       y += gapTop;
@@ -1059,7 +1059,7 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
       }
     };
 
-    const drawMetaRow = (left: string, right: string, font = `700 22px ${fontFamily}`, lineHeight = 30) => {
+    const drawMetaRow = (left: string, right: string, font = `700 24px ${fontFamily}`, lineHeight = 32) => {
       ctx.font = font;
       ctx.textAlign = "left";
       ctx.fillText(left, padX, y);
@@ -1069,7 +1069,7 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     };
 
     // Header
-    drawCenteredWrapped(BRAND.name, `900 34px ${fontFamily}`, 40);
+    drawCenteredWrapped(BRAND.name, `900 38px ${fontFamily}`, 44);
     y += 4;
     drawCenteredWrapped(BRAND.fullAddress, `700 20px ${fontFamily}`, 26);
     const regLine = [BRAND.gstin ? `GSTIN: ${BRAND.gstin}` : "", BRAND.fssai ? `FSSAI: ${BRAND.fssai}` : ""]
@@ -1080,7 +1080,7 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
 
     // Title
     y += 10;
-    ctx.font = `800 23px ${fontFamily}`;
+    ctx.font = `800 24px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.fillText("T A X   I N V O I C E", width / 2, y);
     y += 28;
@@ -1093,23 +1093,23 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     drawMetaRow("Type", input.orderType);
     drawMetaRow("Location", input.location);
     if (input.captain) {
-      ctx.font = `700 22px ${fontFamily}`;
+      ctx.font = `700 24px ${fontFamily}`;
       ctx.textAlign = "left";
       ctx.fillText("Cashier /", padX, y);
-      y += 26;
+      y += 28;
       ctx.fillText("Captain", padX, y);
       ctx.textAlign = "right";
       ctx.fillText(input.captain, rightX, y);
-      y += 30;
+      y += 32;
     }
 
     // Partition line before ITEM QTY RATE AMT header
     drawDottedLine(8, 10);
 
     // Items table header
-    const colQtyCenter = 340;
-    const colRateCenter = 435;
-    ctx.font = `800 21px ${fontFamily}`;
+    const colQtyCenter = 345;
+    const colRateCenter = 440;
+    ctx.font = `800 23px ${fontFamily}`;
     ctx.textAlign = "left";
     ctx.fillText("ITEM", padX, y);
     ctx.textAlign = "center";
@@ -1117,7 +1117,7 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     ctx.fillText("RATE", colRateCenter, y);
     ctx.textAlign = "right";
     ctx.fillText("AMT", rightX, y);
-    y += 26;
+    y += 28;
 
     drawDottedLine(6, 12);
 
@@ -1126,8 +1126,8 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
       const qty = Number(it.qty || 1);
       const rate = Number(it.price || 0);
       const amt = rate * qty;
-      ctx.font = `700 22px ${fontFamily}`;
-      const nameLines = wrapCanvasText(ctx, String(it.name || "Item"), 285);
+      ctx.font = `700 26px ${fontFamily}`;
+      const nameLines = wrapCanvasText(ctx, String(it.name || "Item"), 295);
       const firstLine = nameLines[0] || "Item";
 
       ctx.textAlign = "left";
@@ -1137,12 +1137,12 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
       ctx.fillText(String(rate), colRateCenter, y);
       ctx.textAlign = "right";
       ctx.fillText(String(amt), rightX, y);
-      y += 28;
+      y += 32;
 
       for (let i = 1; i < nameLines.length; i++) {
         ctx.textAlign = "left";
         ctx.fillText(nameLines[i], padX, y);
-        y += 26;
+        y += 30;
       }
       y += 4;
     }
@@ -1150,32 +1150,35 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     drawDottedLine(6, 12);
 
     // Totals
-    drawMetaRow("Subtotal", `₹${input.subtotal}`);
+    const totalsFont = `700 25px ${fontFamily}`;
+    drawMetaRow("Subtotal", `₹${input.subtotal}`, totalsFont, 33);
     if (input.discount > 0) {
-      drawMetaRow("Discount", `-₹${input.discount}`, `800 22px ${fontFamily}`);
+      drawMetaRow("Discount", `-₹${input.discount}`, `800 25px ${fontFamily}`, 33);
     }
-    drawMetaRow("CGST (2.5%)", `₹${input.cgst}`);
-    drawMetaRow("SGST (2.5%)", `₹${input.sgst}`);
+    drawMetaRow("CGST (2.5%)", `₹${input.cgst}`, totalsFont, 33);
+    drawMetaRow("SGST (2.5%)", `₹${input.sgst}`, totalsFont, 33);
     if (input.acCharge > 0) {
-      drawMetaRow(input.acLabel || "AC Charge", `₹${input.acCharge}`);
+      drawMetaRow(input.acLabel || "AC Charge", `₹${input.acCharge}`, totalsFont, 33);
     }
     if (input.serviceCharge > 0) {
-      drawMetaRow("Service Charge (5%)", `₹${input.serviceCharge}`);
+      drawMetaRow("Service Charge (5%)", `₹${input.serviceCharge}`, totalsFont, 33);
     }
     if (Number(input.roundOff) !== 0) {
-      drawMetaRow("Round Off", input.roundOff);
+      drawMetaRow("Round Off", input.roundOff, totalsFont, 33);
     }
 
-    y += 10;
+    // Clear separation + generous gap between Round Off / taxes and GRAND TOTAL
+    drawDottedLine(24, 22);
+
     // GRAND TOTAL
-    ctx.font = `900 30px ${fontFamily}`;
+    ctx.font = `900 34px ${fontFamily}`;
     ctx.textAlign = "left";
     ctx.fillText("GRAND TOTAL", padX, y);
     ctx.textAlign = "right";
     ctx.fillText(`₹${input.grandTotal}`, rightX, y);
-    y += 38;
+    y += 42;
 
-    drawDottedLine(8, 12);
+    drawDottedLine(12, 12);
 
     // Payment badge (if settled)
     const paidLabel =
@@ -1185,13 +1188,13 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
           ? `PAID • ${input.paymentMethod}`
           : "";
     if (paidLabel) {
-      ctx.font = `800 21px ${fontFamily}`;
+      ctx.font = `800 22px ${fontFamily}`;
       ctx.textAlign = "center";
       ctx.strokeStyle = "#000000";
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(padX + 20, y, width - (padX + 20) * 2, 34);
+      ctx.strokeRect(padX + 20, y, width - (padX + 20) * 2, 36);
       ctx.fillText(paidLabel, width / 2, y + 6);
-      y += 44;
+      y += 46;
     }
 
     // Footer
@@ -1199,15 +1202,15 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     ctx.textAlign = "center";
     ctx.fillText("Taxes as applicable", width / 2, y);
     y += 28;
-    ctx.font = `800 22px ${fontFamily}`;
+    ctx.font = `800 23px ${fontFamily}`;
     ctx.fillText("Thank you! Please visit again!", width / 2, y);
-    y += 36;
+    y += 8;
 
     const totalHeight = Math.min(canvas.height, Math.max(120, Math.ceil(y)));
     const imgData = ctx.getImageData(0, 0, width, totalHeight).data;
     const widthBytes = width / 8; // 72 bytes per row
     const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, totalHeight & 0xff, (totalHeight >> 8) & 0xff];
-    const footer = [0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03];
+    const footer = [0x0a, 0x1d, 0x56, 0x41, 0x03];
     const rasterLen = widthBytes * totalHeight;
     const out = new Uint8Array(header.length + rasterLen + footer.length);
     out.set(header, 0);
