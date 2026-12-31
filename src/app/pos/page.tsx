@@ -1603,8 +1603,8 @@ export default function PetpoojaPOSPage() {
           ${acAmt > 0 ? `<div class="calc-row"><span>${escapeHtml(billing.acLabel)}</span><span>₹${acAmt}</span></div>` : ''}
           ${scAmt > 0 ? `<div class="calc-row"><span>Service Charge (5%)</span><span>₹${scAmt}</span></div>` : ''}
           ${Number(roundOff) !== 0 ? `<div class="calc-row"><span>Round Off</span><span>${roundOff}</span></div>` : ''}
-          <div class="divider"></div>
-          <div class="total-row"><span>GRAND TOTAL</span><span>₹${gTotal}</span></div>
+          <div class="divider" style="margin: 14px 0 12px 0;"></div>
+          <div class="total-row" style="font-size: 19px; padding: 6px 0;"><span>GRAND TOTAL</span><span>₹${gTotal}</span></div>
           <div class="divider"></div>
           ${payMethod ? `<div class="text-center bold" style="font-size: 13px; margin: 4px 0 2px 0; letter-spacing: 0.5px; border: 1.5px solid #000; padding: 3px 4px; border-radius: 4px;">${paidLabel}</div>` : ''}
           <div class="text-center bold" style="font-size: 10.5px; color: #000; margin-bottom: 4px;">
