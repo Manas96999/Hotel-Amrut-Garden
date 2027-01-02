@@ -1209,25 +1209,39 @@ export function buildTaxInvoiceRasterEscPosBase64(input: TaxInvoiceEscPosInput):
     const totalHeight = Math.min(canvas.height, Math.max(120, Math.ceil(y)));
     const imgData = ctx.getImageData(0, 0, width, totalHeight).data;
     const widthBytes = width / 8; // 72 bytes per row
-    const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, totalHeight & 0xff, (totalHeight >> 8) & 0xff];
+    const STRIP_ROWS = 96; // ~6.9 KB per GS v 0 band to prevent printer buffer overflow/stall
+    const stripCount = Math.ceil(totalHeight / STRIP_ROWS);
     const footer = [0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03];
-    const rasterLen = widthBytes * totalHeight;
-    const out = new Uint8Array(header.length + rasterLen + footer.length);
-    out.set(header, 0);
+    const out = new Uint8Array(2 + stripCount * 8 + widthBytes * totalHeight + footer.length);
 
-    let offset = header.length;
-    for (let row = 0; row < totalHeight; row++) {
-      const rowBase = row * width * 4;
-      for (let bx = 0; bx < widthBytes; bx++) {
-        let byte = 0;
-        for (let bit = 0; bit < 8; bit++) {
-          const px = rowBase + (bx * 8 + bit) * 4;
-          const lum = imgData[px] * 0.299 + imgData[px + 1] * 0.587 + imgData[px + 2] * 0.114;
-          if (lum < 175) {
-            byte |= 1 << (7 - bit);
+    out[0] = 0x1b;
+    out[1] = 0x40; // ESC @ initialize once
+    let offset = 2;
+
+    for (let stripStart = 0; stripStart < totalHeight; stripStart += STRIP_ROWS) {
+      const stripHeight = Math.min(STRIP_ROWS, totalHeight - stripStart);
+      out[offset++] = 0x1d;
+      out[offset++] = 0x76;
+      out[offset++] = 0x30;
+      out[offset++] = 0x00;
+      out[offset++] = widthBytes & 0xff;
+      out[offset++] = (widthBytes >> 8) & 0xff;
+      out[offset++] = stripHeight & 0xff;
+      out[offset++] = (stripHeight >> 8) & 0xff;
+
+      for (let r = 0; r < stripHeight; r++) {
+        const rowBase = (stripStart + r) * width * 4;
+        for (let bx = 0; bx < widthBytes; bx++) {
+          let byte = 0;
+          for (let bit = 0; bit < 8; bit++) {
+            const px = rowBase + (bx * 8 + bit) * 4;
+            const lum = imgData[px] * 0.299 + imgData[px + 1] * 0.587 + imgData[px + 2] * 0.114;
+            if (lum < 175) {
+              byte |= 1 << (7 - bit);
+            }
           }
+          out[offset++] = byte;
         }
-        out[offset++] = byte;
       }
     }
     out.set(footer, offset);
